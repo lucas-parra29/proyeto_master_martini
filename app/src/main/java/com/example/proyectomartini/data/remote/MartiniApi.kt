@@ -36,3 +36,10 @@ interface MartiniApi {
  @PUT("api/notificaciones/{id}") suspend fun actualizar(@Path("id") id: Long,@Body body: RecordatorioEntrada): RecordatorioDto
  @DELETE("api/notificaciones/{id}") suspend fun eliminar(@Path("id") id: Long)
 }
+
+fun nivelVisible(nivel: String): String = when (nivel) {
+    "BASICO" -> "Básico"
+    "INTERMEDIO" -> "Intermedio"
+    "AVANZADO" -> "Avanzado"
+    else -> nivel
+}

@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.example.proyectomartini.data.repository.AuthRepository
+import com.example.proyectomartini.data.remote.*
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -314,7 +318,21 @@ fun RecipeDetailScreen(
     recetaId: String,
     onBackClick: () -> Unit
 ) {
-    val receta = recetasMartini.find { it.id == recetaId }
+    val context = LocalContext.current
+    var receta by remember(recetaId) { mutableStateOf<RecetaMartini?>(null) }
+    var error by remember(recetaId) { mutableStateOf(false) }
+    var intento by remember(recetaId) { mutableStateOf(0) }
+    LaunchedEffect(recetaId, intento) {
+        error = false
+        try {
+            val token = AuthRepository(context).obtenerToken() ?: throw IllegalStateException("Sesion requerida")
+            val api = RetrofitClient.crear { token }.create(MartiniApi::class.java)
+            val r = api.receta(recetaId)
+            receta = RecetaMartini(r.id, r.titulo, r.categoria.nombre, nivelVisible(r.nivel),
+                r.ingredientes.orEmpty(), r.pasos.orEmpty(), r.imagenUrl.orEmpty())
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = true }
+    }
 
     Column(
         modifier = Modifier
@@ -327,11 +345,12 @@ fun RecipeDetailScreen(
             Text("← Volver a Explorar", color = VerdePino)
         }
 
+        val receta = receta
         if (receta == null) {
-            Text(
-                "Receta no encontrada",
-                color = MaterialTheme.colorScheme.error
-            )
+            if (error) {
+                Text("No se pudo cargar la receta", color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { intento++ }) { Text("Reintentar") }
+            } else CircularProgressIndicator()
             return@Column
         }
 
@@ -362,7 +381,7 @@ fun RecipeDetailScreen(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "Receta de demostración para Master Martini",
+            text = "Receta Master Martini",
             fontSize = 12.sp,
             color = GrisTexto
         )

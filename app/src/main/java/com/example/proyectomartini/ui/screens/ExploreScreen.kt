@@ -51,7 +51,8 @@ data class ContenidoDemo(
     val videoId: String? = null,
     val busquedaVideo: String? = null,
     val imagenUrl: String? = null,
-    val consultaImagen: String? = null
+    val consultaImagen: String? = null,
+    val contenidoId: String = ""
 )
 
 val categoriasMartini = listOf(
@@ -378,7 +379,12 @@ fun ExploreScreen(
         mutableStateOf(setOf<String>())
     }
 
-    val filtrados = contenidosMartini.filter { contenido ->
+    val catalogo by favoritosViewModel.catalogo.collectAsState()
+    val categorias by favoritosViewModel.categorias.collectAsState()
+    val error by favoritosViewModel.error.collectAsState()
+    val cargando by favoritosViewModel.cargando.collectAsState()
+    LaunchedEffect(favoritosViewModel) { favoritosViewModel.cargar(true) }
+    val filtrados = catalogo.filter { contenido ->
         val coincideBusqueda =
             contenido.titulo.contains(busqueda, true) ||
                     contenido.categoria.contains(busqueda, true) ||
@@ -395,6 +401,9 @@ fun ExploreScreen(
         coincideBusqueda && coincideCategoria && coincideTipo
     }
 
+    LaunchedEffect(error) {
+        error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
     val tituloPantalla = when (tipoInicial) {
         "RECETA" -> "Recetas"
         "VIDEO" -> "Videos"
@@ -458,6 +467,8 @@ fun ExploreScreen(
             shape = RoundedCornerShape(24.dp)
         )
 
+        if (cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (error != null) TextButton(onClick = { favoritosViewModel.cargar(true) }) { Text("Reintentar") }
         Spacer(Modifier.height(12.dp))
 
         Row(
@@ -467,7 +478,7 @@ fun ExploreScreen(
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            categoriasMartini.forEach { categoria ->
+            categorias.forEach { categoria ->
                 val seleccionada = if (categoria == "Todas") {
                     categoriasSeleccionadas.isEmpty()
                 } else {
@@ -521,7 +532,7 @@ fun ExploreScreen(
 
             items(
                 items = filtrados,
-                key = { it.titulo }
+                key = { it.tipo + ":" + it.contenidoId }
             ) { contenido ->
 
                 val miniatura = contenido.videoId?.let {
@@ -668,7 +679,7 @@ fun ExploreScreen(
                         }
 
                         val esFavorito =
-                            contenido.titulo in favoritos
+                            (contenido.tipo + ":" + contenido.contenidoId) in favoritos
 
                         val colorCorazon by animateColorAsState(
                             targetValue = if (esFavorito)
@@ -679,12 +690,7 @@ fun ExploreScreen(
                         IconButton(
                             onClick = {
                                 favoritosViewModel.alternar(
-                                    FavoritoEntity(
-                                        titulo = contenido.titulo,
-                                        tipo = contenido.tipo,
-                                        duracion = contenido.duracion,
-                                        nivel = contenido.nivel
-                                    )
+                                    contenido
                                 )
                             }
                         ) {

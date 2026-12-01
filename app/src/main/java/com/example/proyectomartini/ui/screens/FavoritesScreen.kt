@@ -36,6 +36,9 @@ import com.example.proyectomartini.viewmodel.FavoritosViewModel
 fun FavoritesScreen(favoritosViewModel: FavoritosViewModel = viewModel()) {
 
     val favoritos by favoritosViewModel.favoritos.collectAsState()
+    val error by favoritosViewModel.error.collectAsState()
+    val cargando by favoritosViewModel.cargando.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(favoritosViewModel) { favoritosViewModel.cargar(false) }
 
     Column(
         modifier = Modifier
@@ -53,7 +56,12 @@ fun FavoritesScreen(favoritosViewModel: FavoritosViewModel = viewModel()) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (favoritos.isEmpty()) {
+        if (cargando) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (error != null) {
+            Text(error.orEmpty(), color = RojoCaoba)
+            androidx.compose.material3.TextButton(onClick = { favoritosViewModel.cargar(false) }) { Text("Reintentar") }
+        }
+        if (favoritos.isEmpty() && !cargando && error == null) {
 
             Spacer(modifier = Modifier.height(100.dp))
 
@@ -81,7 +89,7 @@ fun FavoritesScreen(favoritosViewModel: FavoritosViewModel = viewModel()) {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(favoritos, key = { it.titulo }) { f ->
+                items(favoritos, key = { it.id }) { f ->
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -109,14 +117,14 @@ fun FavoritesScreen(favoritosViewModel: FavoritosViewModel = viewModel()) {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${f.duracion} • ${f.nivel}",
+                                    text = "Guardado en tu cuenta",
                                     color = GrisTexto,
                                     fontSize = 13.sp
                                 )
                             }
 
                             IconButton(
-                                onClick = { favoritosViewModel.quitar(f.titulo) }
+                                onClick = { favoritosViewModel.quitar(f.id) }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Favorite,

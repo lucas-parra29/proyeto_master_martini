@@ -1,10 +1,10 @@
-
 package com.example.proyectomartini.data.remote
 
 import com.example.proyectomartini.data.local.FavoritoCambio
 import com.example.proyectomartini.data.local.FavoritoEntity
 import retrofit2.http.*
 
+// Perfil obtenido desde el backend.
 data class PerfilRemoto(
  val nombre: String = "",
  val correo: String = "",
@@ -18,9 +18,11 @@ data class PerfilRemoto(
  val descripcionEmpresa: String = "",
  val tamanoEmpresa: String? = null,
  val rutEmpresa: String? = null,
- val foto: String? = null
+ val foto: String? = null,
+ val declaraEmpresa: Boolean? = null
 )
 
+// Actualizacion de datos personales y empresariales.
 data class PerfilActualizacion(
  val nombre: String,
  val telefono: String?,
@@ -30,7 +32,10 @@ data class PerfilActualizacion(
  val nombreEmpresa: String?,
  val direccionEmpresa: String?,
  val cargoEmpresa: String?,
- val descripcionEmpresa: String?
+ val descripcionEmpresa: String?,
+ val tamanoEmpresa: String? = null,
+ val rutEmpresa: String? = null,
+ val declaraEmpresa: Boolean? = null
 )
 
 data class ContenidoRemoto(
@@ -54,8 +59,11 @@ data class CuentaRemota(
  val rol: String
 )
 
-data class CambioRol(val rol: String)
+data class CambioRol(
+ val rol: String
+)
 
+// Recuperacion de contrasena.
 data class ResetRequest(
  val correo: String,
  val codigo: String,
@@ -64,7 +72,9 @@ data class ResetRequest(
 
 interface ServiciosApi {
 
- // Microservicio de usuarios
+ // ==========================================
+ // MICROSERVICIO DE USUARIOS
+ // ==========================================
 
  @GET("api/usuarios/me")
  suspend fun perfil(): PerfilRemoto
@@ -74,14 +84,21 @@ interface ServiciosApi {
   @Body perfil: PerfilActualizacion
  ): PerfilRemoto
 
- // Microservicio de cursos
+ // ==========================================
+ // MICROSERVICIO DE CURSOS
+ // ==========================================
 
  @POST("api/me/aprendizaje/sincronizar")
  suspend fun sincronizarAvance(
   @Body body: AvanceRemoto
  ): AvanceRemoto
 
- // Favoritos: pendientes de adaptar
+ // ==========================================
+ // FAVORITOS: METODOS ANTERIORES
+ // ==========================================
+
+ // La sincronizacion actual utiliza FavoritosApi
+ // dentro de FavoritoSincronizador.kt.
 
  @GET("api/me/favoritos")
  suspend fun favoritos(): List<FavoritoEntity>
@@ -91,7 +108,9 @@ interface ServiciosApi {
   @Body cambio: FavoritoCambio
  ): Unit
 
- // Certificados: pendiente de soporte backend
+ // ==========================================
+ // CERTIFICADOS
+ // ==========================================
 
  @POST("api/me/constancias/{curso}")
  suspend fun constancia(
@@ -99,20 +118,28 @@ interface ServiciosApi {
   @Body evaluacion: EvaluacionRemota
  ): ConstanciaRemota
 
- // Funciones de cuenta pendientes de integrar
+ // ==========================================
+ // FUNCIONES DE CUENTA
+ // ==========================================
 
+ // Eliminacion de cuenta pendiente de backend.
  @DELETE("api/me")
  suspend fun borrarCuenta(): Unit
 
+ // Generar codigo privado de recuperacion.
  @POST("api/me/recovery")
  suspend fun codigo(): Map<String, String>
 
+ // Cambiar contrasena utilizando el codigo.
  @POST("api/auth/reset")
  suspend fun reset(
   @Body body: ResetRequest
  ): Unit
 
- // Administración de contenidos
+ // ==========================================
+ // ADMINISTRACION DE CONTENIDOS
+ // Pendiente de implementar en el backend.
+ // ==========================================
 
  @GET("api/contenidos")
  suspend fun contenidos(): List<ContenidoRemoto>
@@ -143,7 +170,9 @@ interface ServiciosApi {
  ): CuentaRemota
 }
 
-// API externa TheMealDB
+// ==========================================
+// API EXTERNA THEMEALDB
+// ==========================================
 
 data class RecetaExterna(
  val idMeal: String,
@@ -162,7 +191,9 @@ interface RecetasApi {
  ): RespuestaRecetas
 }
 
-// Aprendizaje y certificados
+// ==========================================
+// APRENDIZAJE Y CERTIFICADOS
+// ==========================================
 
 data class AvanceRemoto(
  val lecciones: Set<String>

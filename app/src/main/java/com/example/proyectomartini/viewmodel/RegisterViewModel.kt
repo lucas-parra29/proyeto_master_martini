@@ -52,6 +52,7 @@ class RegisterViewModel internal constructor(
     fun modificar(
         cambio: (RegisterUiState) -> RegisterUiState
     ) {
+
         if (state.value.cargando || state.value.terminado) return
 
         state.update {
@@ -65,11 +66,13 @@ class RegisterViewModel internal constructor(
     fun volver() {
 
         if (cuentaCreada != null) {
+
             state.update {
                 it.copy(
                     mensaje = "Tu cuenta ya fue creada. Completa el guardado de tus intereses."
                 )
             }
+
             return
         }
 
@@ -82,7 +85,8 @@ class RegisterViewModel internal constructor(
 
     fun omitirIntereses() {
 
-        if (state.value.paso != 1 ||
+        if (
+            state.value.paso != 1 ||
             state.value.cargando ||
             state.value.terminado
         ) return
@@ -102,6 +106,7 @@ class RegisterViewModel internal constructor(
 
         if (actual.cargando || actual.terminado) return
 
+        // Primera etapa: datos personales.
         if (actual.paso == 0) {
 
             val perfil = actual.perfil
@@ -143,7 +148,9 @@ class RegisterViewModel internal constructor(
             return
         }
 
+        // Segunda etapa: intereses profesionales.
         val p = actual.perfil
+
         val correo = p.correo.trim().lowercase()
 
         val interesesSeleccionados =
@@ -163,8 +170,8 @@ class RegisterViewModel internal constructor(
 
             try {
 
-                // Crear la cuenta o recuperar una
-                // cuenta creada durante este registro.
+                // Evitar duplicar una cuenta si el
+                // registro anterior quedo incompleto.
 
                 val resultado = if (cuentaCreada == correo) {
 
@@ -205,24 +212,49 @@ class RegisterViewModel internal constructor(
                             "El perfil no corresponde a la cuenta"
                         }
 
-                        // Guardar los intereses seleccionados.
+                        // Guardar los intereses sin sobrescribir
+                        // los datos empresariales existentes.
 
                         servicios.api.editar(
+
                             PerfilActualizacion(
+
                                 nombre = p.nombre.trim(),
-                                telefono = remoto.telefono.orEmpty(),
-                                tipoNegocio = remoto.tipoNegocio.orEmpty(),
+
+                                telefono =
+                                    remoto.telefono.orEmpty(),
+
+                                tipoNegocio =
+                                    remoto.tipoNegocio.orEmpty(),
+
                                 intereses = interesesTexto,
+
                                 foto = remoto.foto,
-                                nombreEmpresa = remoto.nombreEmpresa.orEmpty(),
-                                direccionEmpresa = remoto.direccionEmpresa.orEmpty(),
-                                cargoEmpresa = remoto.cargoEmpresa.orEmpty(),
-                                descripcionEmpresa = remoto.descripcionEmpresa.orEmpty()
+
+                                nombreEmpresa =
+                                    remoto.nombreEmpresa.orEmpty(),
+
+                                direccionEmpresa =
+                                    remoto.direccionEmpresa.orEmpty(),
+
+                                cargoEmpresa =
+                                    remoto.cargoEmpresa.orEmpty(),
+
+                                descripcionEmpresa =
+                                    remoto.descripcionEmpresa.orEmpty(),
+
+                                tamanoEmpresa =
+                                    remoto.tamanoEmpresa,
+
+                                rutEmpresa =
+                                    remoto.rutEmpresa,
+
+                                declaraEmpresa =
+                                    remoto.declaraEmpresa
                             )
                         )
 
-                        // Consultar nuevamente el servidor
-                        // para confirmar la persistencia.
+                        // Confirmar los datos guardados en MySQL.
 
                         val confirmado =
                             servicios.api.perfil()
@@ -259,18 +291,21 @@ class RegisterViewModel internal constructor(
                             "La sesión ha cambiado"
                         }
 
-                        // Actualizar el perfil local
-                        // usando los datos confirmados por AWS.
+                        // Guardar una copia local del perfil
+                        // confirmado por el backend.
 
                         perfiles.guardarPerfil(
+
                             UserProfile(
+
                                 nombre = confirmado.nombre
                                     .orEmpty()
                                     .ifBlank { p.nombre.trim() },
 
                                 correo = correo,
 
-                                telefono = confirmado.telefono.orEmpty(),
+                                telefono =
+                                    confirmado.telefono.orEmpty(),
 
                                 tipoNegocio =
                                     confirmado.tipoNegocio.orEmpty(),
@@ -278,7 +313,8 @@ class RegisterViewModel internal constructor(
                                 intereses =
                                     confirmado.intereses.orEmpty(),
 
-                                foto = confirmado.foto.orEmpty(),
+                                foto =
+                                    confirmado.foto.orEmpty(),
 
                                 nombreEmpresa =
                                     confirmado.nombreEmpresa.orEmpty(),
@@ -298,12 +334,13 @@ class RegisterViewModel internal constructor(
                                 rutEmpresa =
                                     confirmado.rutEmpresa.orEmpty(),
 
-                                declaraEmpresa = null
+                                declaraEmpresa =
+                                    confirmado.declaraEmpresa
                             )
                         )
 
-                        // Finalizar solamente cuando el
-                        // servidor confirme los intereses.
+                        // Finalizar el registro solamente
+                        // cuando el servidor confirme los datos.
 
                         state.update {
                             it.copy(
@@ -334,8 +371,11 @@ class RegisterViewModel internal constructor(
                 state.update {
                     it.copy(
                         mensaje = if (cuentaCreada != null) {
+
                             "La cuenta fue creada, pero no se pudieron guardar los intereses. Error del servidor: ${e.code()}. Reintenta."
+
                         } else {
+
                             "Error del servidor: ${e.code()}."
                         }
                     )
@@ -354,8 +394,11 @@ class RegisterViewModel internal constructor(
                 state.update {
                     it.copy(
                         mensaje = if (cuentaCreada != null) {
+
                             "Tu cuenta fue creada, pero no se pudo confirmar el perfil. Reintenta o inicia sesión y completa tus datos."
+
                         } else {
+
                             "No se pudo completar el registro."
                         }
                     )
@@ -363,10 +406,12 @@ class RegisterViewModel internal constructor(
 
             } finally {
 
+                // Cerrar la sesion temporal del registro.
                 if (
                     cuentaCreada == correo &&
                     auth.correoSesion() == correo
                 ) {
+
                     auth.cerrarSesion()
                 }
 

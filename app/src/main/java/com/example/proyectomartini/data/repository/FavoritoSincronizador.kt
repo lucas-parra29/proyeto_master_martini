@@ -92,20 +92,24 @@ class FavoritoSincronizador(context: Context) {
     suspend fun sincronizar() = editar {}
 
     private fun sesionValida(): Boolean {
+
         return cuenta.isNotBlank() &&
                 auth.correoSesion() == cuenta
     }
 
+    // Identificadores compatibles con el backend.
     private fun idContenido(
         contenido: ContenidoDemo
     ): String? {
 
         return when (contenido.tipo) {
+
             "RECETA" -> contenido.recetaId
+
             "CURSO" -> contenido.cursoId
 
-            // El catálogo nuevo de videos todavía
-            // no coincide con el backend.
+            "VIDEO" -> contenido.videoId
+
             else -> null
         }
     }
@@ -115,6 +119,7 @@ class FavoritoSincronizador(context: Context) {
     ): ContenidoDemo? {
 
         return contenidosMartini.firstOrNull {
+
             it.tipo == favorito.tipo &&
                     idContenido(it) == favorito.contenidoId
         }
@@ -126,30 +131,43 @@ class FavoritoSincronizador(context: Context) {
     ): FavoritoEntity {
 
         val contenido = contenidoLocal(remoto)
-        val titulo = contenido?.titulo ?: remoto.titulo
+
+        val titulo =
+            contenido?.titulo ?: remoto.titulo
+
         val local = locales[titulo]
 
         val fecha = if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
         ) {
+
             runCatching {
+
                 java.time.Instant.parse(
                     remoto.fechaAgregado.orEmpty()
                 ).toEpochMilli()
+
             }.getOrNull()
+
         } else {
+
             null
         }
 
         return FavoritoEntity(
+
             titulo = titulo,
+
             tipo = remoto.tipo,
+
             duracion = contenido?.duracion
                 ?: local?.duracion
                 ?: "",
+
             nivel = contenido?.nivel
                 ?: local?.nivel
                 ?: "",
+
             fechaAgregado = fecha
                 ?: local?.fechaAgregado
                 ?: System.currentTimeMillis()
@@ -177,6 +195,7 @@ class FavoritoSincronizador(context: Context) {
 
                     val contenido =
                         contenidosMartini.firstOrNull {
+
                             it.titulo == pendiente.titulo &&
                                     (
                                             pendiente.tipo == null ||
@@ -189,12 +208,16 @@ class FavoritoSincronizador(context: Context) {
 
                     val coincidencias = remotos.filter {
 
-                        if (contenido != null &&
+                        if (
+                            contenido != null &&
                             contenidoId != null
                         ) {
+
                             it.tipo == contenido.tipo &&
                                     it.contenidoId == contenidoId
+
                         } else {
+
                             it.titulo == pendiente.titulo
                         }
                     }
@@ -203,7 +226,7 @@ class FavoritoSincronizador(context: Context) {
 
                         if (pendiente.eliminado) {
 
-                            // Evitar eliminar un contenido ambiguo.
+                            // Evitar eliminar contenidos ambiguos.
                             if (coincidencias.size > 1) continue
 
                             val existente =
@@ -220,17 +243,21 @@ class FavoritoSincronizador(context: Context) {
 
                         } else {
 
-                            // Mantener localmente los contenidos
-                            // que todavía no reconoce el servidor.
-                            if (contenido == null ||
+                            // Conservar contenidos que todavia
+                            // no reconoce el servidor.
+                            if (
+                                contenido == null ||
                                 contenidoId == null
                             ) continue
 
                             if (coincidencias.isEmpty()) {
 
                                 val creado = api.agregar(
+
                                     FavoritoEntradaDto(
+
                                         tipo = contenido.tipo,
+
                                         contenidoId = contenidoId
                                     )
                                 )
@@ -247,21 +274,27 @@ class FavoritoSincronizador(context: Context) {
 
                     } catch (e: HttpException) {
 
-                        // Verificar conflictos antes de marcar
-                        // una operación como sincronizada.
-                        if (e.code() == 409 ||
+                        // Comprobar conflictos y contenidos
+                        // que fueron eliminados en otro dispositivo.
+                        if (
+                            e.code() == 409 ||
                             e.code() == 404
                         ) {
 
                             remotos = api.listar()
 
                             val existe = remotos.any {
-                                if (contenido != null &&
+
+                                if (
+                                    contenido != null &&
                                     contenidoId != null
                                 ) {
+
                                     it.tipo == contenido.tipo &&
                                             it.contenidoId == contenidoId
+
                                 } else {
+
                                     it.titulo == pendiente.titulo
                                 }
                             }
@@ -279,7 +312,8 @@ class FavoritoSincronizador(context: Context) {
                             }
                         }
 
-                        if (e.code() == 401 ||
+                        if (
+                            e.code() == 401 ||
                             e.code() == 403
                         ) return
                     }
@@ -287,7 +321,7 @@ class FavoritoSincronizador(context: Context) {
 
                 if (!sesionValida()) return
 
-                // Recuperar favoritos almacenados en MySQL.
+                // Recuperar los favoritos guardados en MySQL.
                 val actualizados = api.listar()
 
                 if (!sesionValida()) return
@@ -296,27 +330,34 @@ class FavoritoSincronizador(context: Context) {
                     .associateBy { it.titulo }
 
                 val resultado = actualizados
+
                     .map { convertir(it, locales) }
+
                     .associateBy { it.titulo }
+
                     .toMutableMap()
 
-                // Conservar cambios locales todavía pendientes.
-                // Así no perdemos favoritos si falla el servidor.
+                // Mantener las operaciones locales pendientes
+                // mientras el servidor no las confirme.
                 for (pendiente in dao.pendientes()) {
 
                     if (pendiente.eliminado) {
 
-                        resultado.remove(pendiente.titulo)
+                        resultado.remove(
+                            pendiente.titulo
+                        )
 
                     } else {
 
                         locales[pendiente.titulo]?.let {
+
                             resultado[it.titulo] = it
                         }
                     }
                 }
 
                 if (sesionValida()) {
+
                     dao.aplicarRemotos(
                         resultado.values.toList()
                     )
@@ -324,12 +365,12 @@ class FavoritoSincronizador(context: Context) {
 
             } catch (_: IOException) {
 
-                // Conservar los favoritos locales sin conexión.
+                // Mantener favoritos locales sin conexion.
 
             } catch (_: HttpException) {
 
-                // Mantener las operaciones pendientes
-                // para volver a sincronizarlas.
+                // Reintentar operaciones pendientes
+                // en la siguiente sincronizacion.
             }
         }
     }

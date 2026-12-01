@@ -1,3 +1,4 @@
+
 package com.example.proyectomartini.ui.screens
 
 import android.Manifest
@@ -9,8 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.example.proyectomartini.notifications.BandejaMartini
-import com.example.proyectomartini.ui.theme.CremaMartini
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,8 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.proyectomartini.notifications.BandejaMartini
 import com.example.proyectomartini.notifications.ReminderReceiver
 import com.example.proyectomartini.notifications.ReminderScheduler
+import com.example.proyectomartini.ui.theme.CremaMartini
 import com.example.proyectomartini.ui.theme.GrisTexto
 import com.example.proyectomartini.ui.theme.VerdePino
 
@@ -37,9 +38,16 @@ fun NotificationsScreen(
 ) {
 
     val context = LocalContext.current
-    val bandeja = remember(context) { BandejaMartini(context.applicationContext) }
+
+    val bandeja = remember(context) {
+        BandejaMartini(context.applicationContext)
+    }
+
     val revision by bandeja.cambios.collectAsState()
-    val avisos = remember(bandeja, revision) { bandeja.leer() }
+
+    val avisos = remember(bandeja, revision) {
+        bandeja.leer()
+    }
 
     var mensajeEstado by remember {
         mutableStateOf<String?>(null)
@@ -49,6 +57,7 @@ fun NotificationsScreen(
         mutableStateOf<String?>(null)
     }
 
+    // Enviar una notificacion de prueba.
     fun enviarPruebaAhora() {
 
         val intent = Intent(
@@ -73,18 +82,21 @@ fun NotificationsScreen(
             "Notificación de prueba enviada"
     }
 
+    // Programar un recordatorio local.
     fun programarRecordatorio() {
 
         ReminderScheduler.programar(
             context = context,
             titulo = "Master Martini",
-            mensaje = "¡Revisa nuestros cursos y recetas!"
+            mensaje = "¡Revisa nuestros cursos y recetas!",
+            segundos = 60
         )
 
         mensajeEstado =
             "Recordatorio programado para aproximadamente 1 minuto"
     }
 
+    // Solicitar permisos en Android 13 o superior.
     val permisoNotificaciones =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
@@ -132,8 +144,11 @@ fun NotificationsScreen(
         } else {
 
             if (accion == "prueba") {
+
                 enviarPruebaAhora()
+
             } else {
+
                 programarRecordatorio()
             }
         }
@@ -162,14 +177,12 @@ fun NotificationsScreen(
         )
 
         Icon(
-            imageVector =
-                Icons.Default.Notifications,
+            imageVector = Icons.Default.Notifications,
             contentDescription = null,
             tint = VerdePino,
-            modifier =
-                Modifier.align(
-                    Alignment.CenterHorizontally
-                )
+            modifier = Modifier.align(
+                Alignment.CenterHorizontally
+            )
         )
 
         Spacer(
@@ -181,68 +194,121 @@ fun NotificationsScreen(
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = VerdePino,
-            modifier =
-                Modifier.align(
-                    Alignment.CenterHorizontally
-                )
+            modifier = Modifier.align(
+                Alignment.CenterHorizontally
+            )
         )
 
         Text(
-            text =
-                "Configura y prueba los recordatorios de Master Martini.",
+            text = "Configura y prueba los recordatorios de Master Martini.",
             color = GrisTexto,
             modifier = Modifier
-                .align(
-                    Alignment.CenterHorizontally
-                )
+                .align(Alignment.CenterHorizontally)
                 .padding(top = 6.dp)
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(
+            Modifier.height(14.dp)
+        )
+
+        // Bandeja de notificaciones locales.
         SeccionMartini("Mis notificaciones") {
-            if (avisos.isEmpty()) Text("Aquí aparecerán los temporizadores finalizados y los recordatorios.")
+
+            if (avisos.isEmpty()) {
+
+                Text(
+                    "Aquí aparecerán los temporizadores finalizados y los recordatorios."
+                )
+            }
+
             avisos.forEach { aviso ->
-                Card(colors = CardDefaults.cardColors(containerColor = if (aviso.leido) Papel else CremaMartini)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(if (aviso.leido) "Leída" else "Pendiente", style = MaterialTheme.typography.labelMedium, color = VerdePino)
-                        Text(aviso.titulo, style = MaterialTheme.typography.titleMedium, color = VerdePino)
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (aviso.leido) {
+                            Papel
+                        } else {
+                            CremaMartini
+                        }
+                    )
+                ) {
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement =
+                            Arrangement.spacedBy(5.dp)
+                    ) {
+
+                        Text(
+                            text = if (aviso.leido) {
+                                "Leída"
+                            } else {
+                                "Pendiente"
+                            },
+                            style =
+                                MaterialTheme.typography.labelMedium,
+                            color = VerdePino
+                        )
+
+                        Text(
+                            text = aviso.titulo,
+                            style =
+                                MaterialTheme.typography.titleMedium,
+                            color = VerdePino
+                        )
+
                         Text(aviso.mensaje)
-                        TextButton(onClick = {
-                            bandeja.marcarLeido(aviso.id)
-                            onAbrirContenido(aviso.destino)
-                        }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(if (aviso.destino.startsWith("receta/")) "Abrir receta" else "Abrir Academia")
+
+                        TextButton(
+                            onClick = {
+
+                                bandeja.marcarLeido(aviso.id)
+
+                                onAbrirContenido(aviso.destino)
+                            },
+                            modifier = Modifier.heightIn(
+                                min = 48.dp
+                            )
+                        ) {
+
+                            Text(
+                                if (
+                                    aviso.destino.startsWith("receta/")
+                                ) {
+                                    "Abrir receta"
+                                } else {
+                                    "Abrir Academia"
+                                }
+                            )
                         }
                     }
                 }
             }
         }
+
         Spacer(
             Modifier.height(28.dp)
         )
 
+        // Recordatorios locales del dispositivo.
         Card(
-            modifier =
-                Modifier.fillMaxWidth(),
-            shape =
-                RoundedCornerShape(18.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor =
-                        Color.White
-                )
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White
+            )
         ) {
 
             Column(
-                modifier =
-                    Modifier.padding(18.dp)
+                modifier = Modifier.padding(18.dp)
             ) {
 
                 Text(
                     text = "Recordatorios",
                     fontSize = 20.sp,
-                    fontWeight =
-                        FontWeight.Bold,
+                    fontWeight = FontWeight.Bold,
                     color = VerdePino
                 )
 
@@ -251,8 +317,7 @@ fun NotificationsScreen(
                 )
 
                 Text(
-                    text =
-                        "Puedes enviar una notificación de prueba inmediatamente o programar un recordatorio.",
+                    text = "Puedes enviar una notificación de prueba inmediatamente o programar un recordatorio.",
                     color = GrisTexto,
                     fontSize = 14.sp
                 )
@@ -263,22 +328,15 @@ fun NotificationsScreen(
 
                 Button(
                     onClick = {
-                        ejecutarConPermiso(
-                            "prueba"
-                        )
+                        ejecutarConPermiso("prueba")
                     },
-                    modifier =
-                        Modifier.fillMaxWidth(),
-                    colors =
-                        ButtonDefaults
-                            .buttonColors(
-                                containerColor =
-                                    VerdePino
-                            ),
-                    shape =
-                        RoundedCornerShape(
-                            14.dp
-                        )
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = VerdePino
+                    ),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
 
                     Text(
@@ -292,28 +350,23 @@ fun NotificationsScreen(
 
                 OutlinedButton(
                     onClick = {
-                        ejecutarConPermiso(
-                            "recordatorio"
-                        )
+                        ejecutarConPermiso("recordatorio")
                     },
-                    modifier =
-                        Modifier.fillMaxWidth(),
-                    shape =
-                        RoundedCornerShape(
-                            14.dp
-                        )
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
 
                     Text(
-                        text =
-                            "Programar recordatorio (1 min)",
-                        color =
-                            VerdePino
+                        text = "Programar recordatorio (1 min)",
+                        color = VerdePino
                     )
                 }
             }
         }
 
+        // Mostrar el resultado de las acciones locales.
         mensajeEstado?.let { mensaje ->
 
             Spacer(
@@ -321,30 +374,31 @@ fun NotificationsScreen(
             )
 
             Card(
-                modifier =
-                    Modifier.fillMaxWidth(),
-                shape =
-                    RoundedCornerShape(
-                        12.dp
-                    ),
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor =
-                            Color(0xFFE3F2E8)
-                    )
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFE3F2E8)
+                )
             ) {
 
                 Text(
                     text = mensaje,
                     color = VerdePino,
-                    fontWeight =
-                        FontWeight.Bold,
-                    modifier =
-                        Modifier.padding(
-                            16.dp
-                        )
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(16.dp)
                 )
             }
         }
+
+        Spacer(
+            Modifier.height(20.dp)
+        )
+
+        // NUEVO: recordatorios conectados con AWS y MySQL.
+        RecordatoriosServidor()
+
+        Spacer(
+            Modifier.height(24.dp)
+        )
     }
 }

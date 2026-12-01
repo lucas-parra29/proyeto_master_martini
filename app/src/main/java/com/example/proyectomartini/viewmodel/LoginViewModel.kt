@@ -32,8 +32,12 @@ class LoginViewModel(
 ) : AndroidViewModel(application) {
 
     private val authRepository = AuthRepository(application)
-    private val profileRepository = ProfileRepository(application)
-    private val serviciosRepository = ServiciosRepository(application)
+
+    private val profileRepository =
+        ProfileRepository(application)
+
+    private val serviciosRepository =
+        ServiciosRepository(application)
 
     private val _uiState = MutableStateFlow(LoginUiState())
 
@@ -41,6 +45,7 @@ class LoginViewModel(
         _uiState.asStateFlow()
 
     fun onCorreoChange(valor: String) {
+
         _uiState.update {
             it.copy(
                 correo = valor,
@@ -51,6 +56,7 @@ class LoginViewModel(
     }
 
     fun onPasswordChange(valor: String) {
+
         _uiState.update {
             it.copy(
                 password = valor,
@@ -124,9 +130,19 @@ class LoginViewModel(
 
                         try {
 
-                            // Obtener perfil desde AWS
+                            // Obtener el perfil desde AWS.
                             val remoto =
                                 serviciosRepository.api.perfil()
+
+                            // Verificar que corresponde a la cuenta.
+                            check(
+                                remoto.correo.orEmpty().equals(
+                                    resultado.correo,
+                                    ignoreCase = true
+                                )
+                            ) {
+                                "El perfil no corresponde a la cuenta"
+                            }
 
                             val nombreEmpresa =
                                 remoto.nombreEmpresa.orEmpty()
@@ -134,24 +150,39 @@ class LoginViewModel(
                             val tipoNegocio =
                                 remoto.tipoNegocio.orEmpty()
 
+                            // Priorizar la confirmacion del servidor.
                             val tieneEmpresa =
-                                nombreEmpresa.isNotBlank() ||
-                                        tipoNegocio.isNotBlank()
+                                remoto.declaraEmpresa ?: when {
+
+                                    nombreEmpresa.isNotBlank() ||
+                                            tipoNegocio.isNotBlank() -> true
+
+                                    mismoUsuario ->
+                                        perfilLocal.declaraEmpresa
+
+                                    else -> null
+                                }
 
                             val perfilActualizado = UserProfile(
 
                                 nombre = remoto.nombre.orEmpty()
                                     .ifBlank { resultado.nombre },
 
-                                correo = remoto.correo.orEmpty()
-                                    .ifBlank { resultado.correo },
+                                correo = resultado.correo,
 
                                 telefono = remoto.telefono.orEmpty(),
 
-                                tipoNegocio = tipoNegocio,
+                                tipoNegocio =
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        tipoNegocio
+                                    },
 
-                                intereses = remoto.intereses.orEmpty(),
+                                intereses =
+                                    remoto.intereses.orEmpty(),
 
+                                // Conservar la foto local.
                                 foto = if (
                                     mismoUsuario &&
                                     perfilLocal.foto.isNotBlank()
@@ -161,49 +192,76 @@ class LoginViewModel(
                                     remoto.foto.orEmpty()
                                 },
 
-                                nombreEmpresa = nombreEmpresa,
+                                nombreEmpresa =
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        nombreEmpresa
+                                    },
 
                                 direccionEmpresa =
-                                    remoto.direccionEmpresa.orEmpty(),
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        remoto.direccionEmpresa.orEmpty()
+                                    },
 
                                 cargoEmpresa =
-                                    remoto.cargoEmpresa.orEmpty(),
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        remoto.cargoEmpresa.orEmpty()
+                                    },
 
                                 descripcionEmpresa =
-                                    remoto.descripcionEmpresa.orEmpty(),
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        remoto.descripcionEmpresa.orEmpty()
+                                    },
 
-                                tamanoEmpresa = if (mismoUsuario) {
-                                    perfilLocal.tamanoEmpresa
-                                } else {
-                                    ""
-                                },
+                                // Recuperar el tamano desde MySQL.
+                                tamanoEmpresa =
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        remoto.tamanoEmpresa
+                                            ?: if (mismoUsuario) {
+                                                perfilLocal.tamanoEmpresa
+                                            } else {
+                                                ""
+                                            }
+                                    },
 
-                                rutEmpresa = if (mismoUsuario) {
-                                    perfilLocal.rutEmpresa
-                                } else {
-                                    ""
-                                },
+                                // Recuperar el RUT desde MySQL.
+                                rutEmpresa =
+                                    if (tieneEmpresa == false) {
+                                        ""
+                                    } else {
+                                        remoto.rutEmpresa
+                                            ?: if (mismoUsuario) {
+                                                perfilLocal.rutEmpresa
+                                            } else {
+                                                ""
+                                            }
+                                    },
 
-                                declaraEmpresa = when {
-                                    tieneEmpresa -> true
-                                    mismoUsuario &&
-                                            perfilLocal.declaraEmpresa == false -> false
-                                    else -> null
-                                }
+                                declaraEmpresa = tieneEmpresa
                             )
 
-                            // Actualizar almacenamiento local
+                            // Guardar una copia local del perfil.
                             profileRepository.guardarPerfil(
                                 perfilActualizado
                             )
 
                         } catch (e: CancellationException) {
+
                             throw e
 
                         } catch (e: Exception) {
 
-                            // Conservar los datos locales si
-                            // el servicio de usuarios no responde.
+                            // Conservar los datos de la cuenta
+                            // si usuarios-service no responde.
                             if (!mismoUsuario) {
 
                                 profileRepository.guardarPerfil(
@@ -236,6 +294,7 @@ class LoginViewModel(
                 }
 
             } catch (e: CancellationException) {
+
                 throw e
 
             } catch (e: Exception) {
@@ -258,6 +317,7 @@ class LoginViewModel(
     }
 
     fun consumirLoginExitoso() {
+
         _uiState.update {
             it.copy(loginExitoso = false)
         }

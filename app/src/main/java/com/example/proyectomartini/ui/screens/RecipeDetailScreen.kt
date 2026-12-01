@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.proyectomartini.utils.CostosReceta
 import androidx.compose.ui.platform.LocalContext
 import com.example.proyectomartini.data.repository.AuthRepository
 import com.example.proyectomartini.data.remote.*
@@ -319,6 +321,20 @@ fun RecipeDetailScreen(
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
+
+    var basePorciones by rememberSaveable(recetaId) {
+        mutableStateOf("")
+    }
+
+    var porcionesDeseadas by rememberSaveable(recetaId) {
+        mutableStateOf("")
+    }
+
+    val baseValida = basePorciones.toIntOrNull()
+        ?.takeIf { it in 1..1000 }
+
+    val objetivoValido = porcionesDeseadas.toIntOrNull()
+        ?.takeIf { it in 1..1000 }
     var receta by remember(recetaId) { mutableStateOf<RecetaMartini?>(null) }
     var error by remember(recetaId) { mutableStateOf(false) }
     var intento by remember(recetaId) { mutableStateOf(0) }
@@ -397,7 +413,29 @@ fun RecipeDetailScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        receta.ingredientes.forEach { ingrediente ->
+        AjustePorciones(
+            base = basePorciones,
+            objetivo = porcionesDeseadas,
+            cambiarBase = { basePorciones = it },
+            cambiarObjetivo = { porcionesDeseadas = it }
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        val ingredientesAjustados =
+            receta.ingredientes.map { ingrediente ->
+                if (baseValida != null && objetivoValido != null) {
+                    CostosReceta.escalar(
+                        ingrediente,
+                        baseValida,
+                        objetivoValido
+                    )
+                } else {
+                    ingrediente
+                }
+            }
+
+        ingredientesAjustados.forEach { ingrediente ->
             Text(
                 text = "• $ingrediente",
                 color = VerdePino,
@@ -423,6 +461,12 @@ fun RecipeDetailScreen(
                 modifier = Modifier.padding(vertical = 8.dp)
             )
         }
+
+        Spacer(Modifier.height(24.dp))
+
+        CalculadoraReceta(
+            porciones = objetivoValido
+        )
 
         Spacer(Modifier.height(30.dp))
     }

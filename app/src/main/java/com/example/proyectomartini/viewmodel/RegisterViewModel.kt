@@ -198,6 +198,15 @@ class RegisterViewModel(
 
                     is ResultadoAuth.Exito -> {
 
+                        // Completar el perfil remoto tras crear la cuenta.
+                        try {
+                            val api = com.example.proyectomartini.data.remote.RetrofitClient.crear { authRepository.obtenerToken() }.create(com.example.proyectomartini.data.remote.MartiniApi::class.java)
+                            api.guardarPerfil(com.example.proyectomartini.data.remote.PerfilEntrada(resultado.nombre, estado.telefono, estado.tipoNegocio, null, null, null, null, null, null))
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) {
+                            _uiState.update { it.copy(registroError = "Cuenta creada. Inicia sesión y completa el perfil.") }
+                            return@launch
+                        }
                         // Guardar el perfil local
                         profileRepository.guardarPerfil(
                             UserProfile(

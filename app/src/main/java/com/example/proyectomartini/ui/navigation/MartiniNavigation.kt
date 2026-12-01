@@ -1,6 +1,7 @@
 package com.example.proyectomartini.ui.navigation
 
 import android.net.Uri
+import com.example.proyectomartini.ui.screens.RemoteScreen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -91,6 +92,8 @@ sealed class MartiniScreen(
 @Composable
 fun MartiniNavigation() {
     val navController = rememberNavController()
+    fun salir() { navController.navigate(MartiniScreen.Login.route) { popUpTo(navController.graph.id) { inclusive = true }; launchSingleTop = true } }
+
 
     val items = listOf(
         MartiniScreen.Home,
@@ -236,60 +239,22 @@ fun MartiniNavigation() {
                 MartiniScreen.Notifications.route
             ) {
 
-                NotificationsScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    }
-                )
+                RemoteScreen("notifications", onBack = { volverAInicio() }, onLogout = { salir() })
             }
 
             composable(MartiniScreen.Explore.route) {
-                ExploreScreen(
-                    tipoInicial = "Todas",
-
-                    onInicioClick = { volverAInicio() },
-
-                    onVideoClick = { videoId, titulo ->
-                        navController.navigate(
-                            "video/$videoId/${Uri.encode(titulo)}"
-                        )
-                    },
-
-                    onRecetaClick = { recetaId ->
-                        navController.navigate(
-                            "receta/$recetaId"
-                        )
-                    }
-                )
+                RemoteScreen("explore", onBack = { volverAInicio() }, onLogout = { salir() })
             }
 
             composable("explore/{tipo}") { backStackEntry ->
                 val tipo = backStackEntry.arguments
                     ?.getString("tipo") ?: "Todas"
 
-                ExploreScreen(
-                    tipoInicial = tipo,
-
-                    onInicioClick = { volverAInicio() },
-
-                    onVideoClick = { videoId, titulo ->
-                        navController.navigate(
-                            "video/$videoId/${Uri.encode(titulo)}"
-                        )
-                    },
-
-                    onRecetaClick = { recetaId ->
-                        navController.navigate(
-                            "receta/$recetaId"
-                        )
-                    }
-                )
+                RemoteScreen(tipo, onBack = { volverAInicio() }, onLogout = { salir() })
             }
 
             composable("courses") {
-                CoursesScreen(
-                    onBackClick = { volverAInicio() }
-                )
+                RemoteScreen("courses", onBack = { volverAInicio() }, onLogout = { salir() })
             }
 
 
@@ -324,29 +289,12 @@ fun MartiniNavigation() {
 
 
             composable(MartiniScreen.Favorites.route) {
-                FavoritesScreen()
+                RemoteScreen("favorites", onBack = { volverAInicio() }, onLogout = { salir() })
             }
 
 
             composable(MartiniScreen.Profile.route) {
-                ProfileScreen(
-                    onEditProfileClick = {
-                        navController.navigate(
-                            MartiniScreen.EditProfile.route
-                        )
-                    },
-
-                    onLogoutClick = {
-                        navController.navigate(
-                            MartiniScreen.Login.route
-                        ) {
-                            popUpTo(MartiniScreen.Home.route) {
-                                inclusive = true
-                            }
-                            launchSingleTop = true
-                        }
-                    }
-                )
+                RemoteScreen("profile", onBack = { volverAInicio() }, onLogout = { salir() })
             }
 
 
@@ -371,11 +319,7 @@ fun MartiniNavigation() {
 
 
             composable(MartiniScreen.EditProfile.route) {
-                EditProfileScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    }
-                )
+                RemoteScreen("edit_profile", onBack = { volverAInicio() }, onLogout = { salir() })
             }
         }
     }

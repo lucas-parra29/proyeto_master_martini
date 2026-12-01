@@ -5,7 +5,7 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import com.example.proyectomartini.data.remote.PerfilRemoto
+import com.example.proyectomartini.data.remote.PerfilActualizacion
 import com.example.proyectomartini.data.repository.ServiciosRepository
 import com.example.proyectomartini.utils.ValidadorFormulario
 import androidx.lifecycle.AndroidViewModel
@@ -263,7 +263,21 @@ class EditProfileViewModel(
             _uiState.update { it.copy(cargando = true) }
             viewModelScope.launch {
                 try {
-                    remoto.api.editar(PerfilRemoto(nombre=nuevo.nombre, correo=nuevo.correo, telefono=nuevo.telefono, tipoNegocio=nuevo.tipoNegocio, intereses=nuevo.intereses, nombreEmpresa=nuevo.nombreEmpresa, direccionEmpresa=nuevo.direccionEmpresa, cargoEmpresa=nuevo.cargoEmpresa, descripcionEmpresa=nuevo.descripcionEmpresa, tamanoEmpresa=nuevo.tamanoEmpresa, rutEmpresa=nuevo.rutEmpresa))
+                    val perfilServidor = remoto.api.perfil()
+
+                    remoto.api.editar(
+                        PerfilActualizacion(
+                            nombre = nuevo.nombre,
+                            telefono = nuevo.telefono,
+                            tipoNegocio = nuevo.tipoNegocio,
+                            intereses = nuevo.intereses,
+                            foto = perfilServidor.foto,
+                            nombreEmpresa = nuevo.nombreEmpresa,
+                            direccionEmpresa = nuevo.direccionEmpresa,
+                            cargoEmpresa = nuevo.cargoEmpresa,
+                            descripcionEmpresa = nuevo.descripcionEmpresa
+                        )
+                    )
                     repository.guardarPerfil(nuevo)
                     _uiState.update { it.copy(guardadoExitoso=true) }
                 } catch(e: CancellationException) { throw e }

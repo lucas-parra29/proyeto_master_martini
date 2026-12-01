@@ -1,3 +1,4 @@
+
 package com.example.proyectomartini.viewmodel
 
 import android.app.Application
@@ -6,8 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.proyectomartini.data.repository.AuthRepository
 import com.example.proyectomartini.data.repository.ProfileRepository
 import com.example.proyectomartini.data.repository.ResultadoAuth
+import com.example.proyectomartini.data.repository.ServiciosRepository
 import com.example.proyectomartini.data.repository.UserProfile
 import com.example.proyectomartini.utils.ValidadorFormulario
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +33,7 @@ class LoginViewModel(
 
     private val authRepository = AuthRepository(application)
     private val profileRepository = ProfileRepository(application)
+    private val serviciosRepository = ServiciosRepository(application)
 
     private val _uiState = MutableStateFlow(LoginUiState())
 
@@ -62,11 +66,9 @@ class LoginViewModel(
 
         if (estado.cargando) return
 
-        // Limpiar el correo electrónico
         val correoLimpio =
             ValidadorFormulario.limpiarCorreo(estado.correo)
 
-        // Utilizar las validaciones centralizadas
         val correoError =
             ValidadorFormulario.validarCorreo(correoLimpio)
 
@@ -75,7 +77,6 @@ class LoginViewModel(
                 estado.password
             )
 
-        // Comprobar errores del formulario
         if (correoError != null || passwordError != null) {
 
             _uiState.update {
@@ -90,7 +91,6 @@ class LoginViewModel(
             return
         }
 
-        // Activar estado de carga
         _uiState.update {
             it.copy(
                 correo = correoLimpio,
@@ -100,7 +100,6 @@ class LoginViewModel(
             )
         }
 
-        // Consultar al backend
         viewModelScope.launch {
 
             try {
@@ -114,20 +113,113 @@ class LoginViewModel(
 
                     is ResultadoAuth.Exito -> {
 
-                        val perfil =
+                        val perfilLocal =
                             profileRepository.obtenerPerfil()
 
+                        val mismoUsuario =
+                            perfilLocal.correo.equals(
+                                resultado.correo,
+                                ignoreCase = true
+                            )
+
                         try {
-                            val remoto = com.example.proyectomartini.data.repository.ServiciosRepository(getApplication<Application>()).api.perfil()
-                            profileRepository.guardarPerfil(UserProfile(remoto.nombre.ifBlank { resultado.nombre }, remoto.correo, remoto.telefono, remoto.tipoNegocio, remoto.intereses, if(perfil.correo==remoto.correo) perfil.foto else "", remoto.nombreEmpresa, remoto.direccionEmpresa, remoto.cargoEmpresa, remoto.descripcionEmpresa, remoto.tamanoEmpresa.orEmpty(), remoto.rutEmpresa.orEmpty()))
-                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (e: Exception) {
-                            if (perfil.correo != resultado.correo) profileRepository.guardarPerfil(UserProfile(nombre=resultado.nombre,correo=resultado.correo))
+
+                            // Obtener perfil desde AWS
+                            val remoto =
+                                serviciosRepository.api.perfil()
+
+                            val nombreEmpresa =
+                                remoto.nombreEmpresa.orEmpty()
+
+                            val tipoNegocio =
+                                remoto.tipoNegocio.orEmpty()
+
+                            val tieneEmpresa =
+                                nombreEmpresa.isNotBlank() ||
+                                        tipoNegocio.isNotBlank()
+
+                            val perfilActualizado = UserProfile(
+
+                                nombre = remoto.nombre.orEmpty()
+                                    .ifBlank { resultado.nombre },
+
+                                correo = remoto.correo.orEmpty()
+                                    .ifBlank { resultado.correo },
+
+                                telefono = remoto.telefono.orEmpty(),
+
+                                tipoNegocio = tipoNegocio,
+
+                                intereses = remoto.intereses.orEmpty(),
+
+                                foto = if (
+                                    mismoUsuario &&
+                                    perfilLocal.foto.isNotBlank()
+                                ) {
+                                    perfilLocal.foto
+                                } else {
+                                    remoto.foto.orEmpty()
+                                },
+
+                                nombreEmpresa = nombreEmpresa,
+
+                                direccionEmpresa =
+                                    remoto.direccionEmpresa.orEmpty(),
+
+                                cargoEmpresa =
+                                    remoto.cargoEmpresa.orEmpty(),
+
+                                descripcionEmpresa =
+                                    remoto.descripcionEmpresa.orEmpty(),
+
+                                tamanoEmpresa = if (mismoUsuario) {
+                                    perfilLocal.tamanoEmpresa
+                                } else {
+                                    ""
+                                },
+
+                                rutEmpresa = if (mismoUsuario) {
+                                    perfilLocal.rutEmpresa
+                                } else {
+                                    ""
+                                },
+
+                                declaraEmpresa = when {
+                                    tieneEmpresa -> true
+                                    mismoUsuario &&
+                                            perfilLocal.declaraEmpresa == false -> false
+                                    else -> null
+                                }
+                            )
+
+                            // Actualizar almacenamiento local
+                            profileRepository.guardarPerfil(
+                                perfilActualizado
+                            )
+
+                        } catch (e: CancellationException) {
+                            throw e
+
+                        } catch (e: Exception) {
+
+                            // Conservar los datos locales si
+                            // el servicio de usuarios no responde.
+                            if (!mismoUsuario) {
+
+                                profileRepository.guardarPerfil(
+                                    UserProfile(
+                                        nombre = resultado.nombre,
+                                        correo = resultado.correo
+                                    )
+                                )
+                            }
                         }
 
                         _uiState.update {
                             it.copy(
-                                loginExitoso = true
+                                loginExitoso = true,
+                                password = "",
+                                loginError = null
                             )
                         }
                     }
@@ -141,6 +233,19 @@ class LoginViewModel(
                             )
                         }
                     }
+                }
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+
+                _uiState.update {
+                    it.copy(
+                        loginExitoso = false,
+                        loginError =
+                            "No se pudo iniciar sesión. Intenta nuevamente."
+                    )
                 }
 
             } finally {

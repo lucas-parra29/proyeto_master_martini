@@ -233,6 +233,15 @@ fun CoursesScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    if (!ocupado && error == null && cursosMartini.isNotEmpty()) {
+                        item {
+                            MedallasScreen(
+                                cursos = cursosMartini,
+                                progreso = progreso
+                            )
+                        }
+                    }
+
                     items(cursosMartini) { curso ->
                         Card(
                             modifier = Modifier

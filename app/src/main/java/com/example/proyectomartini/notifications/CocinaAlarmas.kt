@@ -153,13 +153,15 @@ internal class CocinaAlarmas(private val context: Context) {
 
         val canal = "cocina_temporizador"
 
-        manager.createNotificationChannel(
-            NotificationChannel(
-                canal,
-                "Temporizadores de cocina",
-                NotificationManager.IMPORTANCE_HIGH
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    canal,
+                    "Temporizadores de cocina",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
             )
-        )
+        }
 
         val notificacion = NotificationCompat.Builder(
             context,

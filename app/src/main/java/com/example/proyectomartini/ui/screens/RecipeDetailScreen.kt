@@ -435,6 +435,17 @@ fun RecipeDetailScreen(
                 }
             }
 
+        CocinaGuiada(
+            receta = receta,
+            ingredientes = ingredientesAjustados
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        TemporizadorCocina(recetaId = receta.id)
+
+        Spacer(Modifier.height(12.dp))
+
         ingredientesAjustados.forEach { ingrediente ->
             Text(
                 text = "• $ingrediente",

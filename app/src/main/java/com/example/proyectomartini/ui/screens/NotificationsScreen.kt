@@ -7,6 +7,16 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.proyectomartini.data.remote.*
+import com.example.proyectomartini.data.repository.AuthRepository
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +44,15 @@ fun NotificationsScreen(
 
     val context = LocalContext.current
 
+    val auth = remember { AuthRepository(context) }
+    val api = remember { RetrofitClient.crear { auth.obtenerToken() }.create(MartiniApi::class.java) }
+    val scope = rememberCoroutineScope()
+    var lista by remember { mutableStateOf<List<RecordatorioDto>>(emptyList()) }
+    var titulo by remember { mutableStateOf("Master Martini") }
+    var mensaje by remember { mutableStateOf("¡Revisa nuestros cursos y recetas!") }
+    var minutos by remember { mutableStateOf("1") }
+    var editar by remember { mutableStateOf<Long?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
     var mensajeEstado by remember {
         mutableStateOf<String?>(null)
     }
@@ -66,16 +85,37 @@ fun NotificationsScreen(
             "Notificación de prueba enviada"
     }
 
+    fun ejecutarRemoto(accion: suspend () -> Unit) {
+        if (ocupado) return
+        scope.launch {
+            ocupado = true
+            try { accion() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { mensajeEstado = "No se pudo completar la operación. Revisa la conexión." }
+            finally { ocupado = false }
+        }
+    }
     fun programarRecordatorio() {
-
-        ReminderScheduler.programar(
-            context = context,
-            titulo = "Master Martini",
-            mensaje = "¡Revisa nuestros cursos y recetas!"
-        )
-
-        mensajeEstado =
-            "Recordatorio programado para aproximadamente 1 minuto"
+        val m = minutos.toLongOrNull()
+        if (m == null || m !in 1..10080 || titulo.isBlank() || mensaje.isBlank()) {
+            mensajeEstado = "Ingresa título, mensaje y minutos entre 1 y 10080."
+            return
+        }
+        ejecutarRemoto {
+            val fecha = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+            val entrada = RecordatorioEntrada(titulo.trim(), mensaje.trim(), fecha.format(Date(System.currentTimeMillis() + m * 60000)), true)
+            val id = editar
+            val r = if (id == null) api.crear(entrada) else api.actualizar(id, entrada)
+            ReminderScheduler.programar(context, r.titulo, r.mensaje, m * 60, r.id)
+            editar = null
+            lista = api.recordatorios()
+            mensajeEstado = "Recordatorio guardado en AWS y programado en Android"
+        }
+    }
+    LaunchedEffect(Unit) {
+        try { lista = api.recordatorios() }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { mensajeEstado = "No se pudieron cargar los recordatorios" }
     }
 
     val permisoNotificaciones =
@@ -136,6 +176,7 @@ fun NotificationsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(NieveBrillante)
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
 
@@ -263,7 +304,11 @@ fun NotificationsScreen(
                     Modifier.height(10.dp)
                 )
 
+                OutlinedTextField(value = titulo, onValueChange = { titulo = it }, label = { Text("Título") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = mensaje, onValueChange = { mensaje = it }, label = { Text("Mensaje") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = minutos, onValueChange = { minutos = it }, label = { Text("Minutos") }, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(
+                    enabled = !ocupado,
                     onClick = {
                         ejecutarConPermiso(
                             "recordatorio"
@@ -279,7 +324,7 @@ fun NotificationsScreen(
 
                     Text(
                         text =
-                            "Programar recordatorio (1 min)",
+                            if (editar == null) "Programar recordatorio" else "Guardar cambios",
                         color =
                             VerdePino
                     )
@@ -287,6 +332,21 @@ fun NotificationsScreen(
             }
         }
 
+        if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { ejecutarRemoto { lista = api.recordatorios() } }) { Text("Actualizar recordatorios") }
+        lista.forEach { r ->
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(r.titulo, color = VerdePino, fontWeight = FontWeight.Bold)
+                    Text(r.mensaje)
+                    Text(r.programadoPara + if (r.activo) " • Activo" else " • Inactivo")
+                    Row {
+                        TextButton(enabled = !ocupado, onClick = { editar = r.id; titulo = r.titulo; mensaje = r.mensaje }) { Text("Editar") }
+                        TextButton(enabled = !ocupado, onClick = { ejecutarRemoto { api.eliminar(r.id); ReminderScheduler.cancelar(context, r.id); lista = api.recordatorios(); if (editar == r.id) editar = null } }) { Text("Eliminar") }
+                    }
+                }
+            }
+        }
         mensajeEstado?.let { mensaje ->
 
             Spacer(

@@ -18,6 +18,11 @@ class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
 
+        if (intent.data?.scheme == "martini") {
+            val prefs = context.getSharedPreferences("auth_master_martini", Context.MODE_PRIVATE)
+            val correo = intent.getStringExtra("correo")
+            if (correo == null || correo != prefs.getString("correo", null) || prefs.getString("token", null) == null) return
+        }
         val manager = context.getSystemService(
             Context.NOTIFICATION_SERVICE
         ) as NotificationManager

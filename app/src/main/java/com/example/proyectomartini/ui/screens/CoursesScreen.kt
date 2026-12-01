@@ -1,6 +1,11 @@
 package com.example.proyectomartini.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
+import com.example.proyectomartini.data.remote.*
+import com.example.proyectomartini.data.repository.AuthRepository
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,7 +26,8 @@ import com.example.proyectomartini.ui.theme.*
 
 data class LeccionMartini(
     val titulo: String,
-    val descripcion: String
+    val descripcion: String,
+    val indice: Int
 )
 
 data class CursoMartini(
@@ -33,76 +39,30 @@ data class CursoMartini(
     val lecciones: List<LeccionMartini>
 )
 
-private val cursosMartini = listOf(
-    CursoMartini(
-        id = "curso-pasteleria",
-        titulo = "Fundamentos de Pastelería",
-        categoria = "Pastelería",
-        nivel = "Básico",
-        descripcion = "Aprende las técnicas esenciales de elaboración de postres.",
-        lecciones = listOf(
-            LeccionMartini(
-                "1. Higiene y preparación",
-                "Antes de cocinar, lava tus manos y prepara una superficie limpia. Revisa las fechas de los ingredientes y pesa cada cantidad con una balanza. Mantén refrigerados los productos perecederos cuando no se utilicen."
-            ),
-            LeccionMartini(
-                "2. Técnicas de mezclado",
-                "El batido incorpora aire y ayuda a obtener preparaciones esponjosas. Al añadir harina a un bizcocho, mezcla lo necesario para integrar los ingredientes y evita trabajar excesivamente la masa."
-            ),
-            LeccionMartini(
-                "3. Horneado y decoración",
-                "Precalienta el horno y utiliza el molde adecuado. Comprueba la cocción antes de retirar. Deja enfriar los bizcochos antes de cortar, rellenar o decorar con crema."
-            )
-        )
-    ),
-    CursoMartini(
-        id = "curso-chocolate",
-        titulo = "Introducción a la Chocolatería",
-        categoria = "Chocolatería",
-        nivel = "Intermedio",
-        descripcion = "Descubre técnicas básicas para trabajar con chocolate.",
-        lecciones = listOf(
-            LeccionMartini(
-                "1. Tipos de chocolate",
-                "El chocolate negro, con leche y blanco presentan proporciones diferentes de cacao, azúcar y grasa. Estas diferencias modifican su sabor, fluidez y comportamiento durante la preparación."
-            ),
-            LeccionMartini(
-                "2. Preparación de ganache",
-                "Pica el chocolate en trozos pequeños. Calienta la crema y viértela sobre el chocolate. Espera unos instantes y mezcla suavemente hasta obtener una preparación homogénea."
-            ),
-            LeccionMartini(
-                "3. Acabados y conservación",
-                "Utiliza utensilios secos y limpios para trabajar con chocolate. Protege los productos de temperaturas elevadas, humedad y olores fuertes. Las elaboraciones con crema requieren refrigeración adecuada."
-            )
-        )
-    ),
-    CursoMartini(
-        id = "curso-horneo",
-        titulo = "Panadería y Técnicas de Horneo",
-        categoria = "Horneo",
-        nivel = "Básico",
-        descripcion = "Aprende a preparar masas y controlar su fermentación.",
-        lecciones = listOf(
-            LeccionMartini(
-                "1. Ingredientes del pan",
-                "La harina, el agua, la levadura y la sal son ingredientes habituales del pan. Sus cantidades influyen en la textura, el sabor y la fermentación."
-            ),
-            LeccionMartini(
-                "2. Amasado y fermentación",
-                "El amasado desarrolla la estructura de la masa. Durante la fermentación, la levadura genera gas que contribuye al aumento de volumen. Controla temperatura, tiempo y aspecto de la masa."
-            ),
-            LeccionMartini(
-                "3. Cocción y enfriamiento",
-                "Precalienta el horno según el tipo de pan. Ajusta el tiempo de cocción al tamaño de las piezas. Al terminar, deja enfriar sobre una rejilla antes de guardar o cortar."
-            )
-        )
-    )
-)
-
 @Composable
 fun CoursesScreen(
     onBackClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val auth = remember { AuthRepository(context) }
+    val api = remember { RetrofitClient.crear { auth.obtenerToken() }.create(MartiniApi::class.java) }
+    val scope = rememberCoroutineScope()
+    var cursosMartini by remember { mutableStateOf<List<CursoMartini>>(emptyList()) }
+    var progreso by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    var recarga by remember { mutableIntStateOf(0) }
+    LaunchedEffect(recarga) {
+        ocupado = true
+        error = null
+        try {
+            val catalogo = api.cursos()
+            progreso = api.progreso().lecciones
+            cursosMartini = catalogo.map { c -> CursoMartini(c.id, c.titulo, c.categoria, nivelVisible(c.nivel), c.descripcion, c.lecciones.map { LeccionMartini(it.titulo, it.descripcion, it.indice) }) }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = "No se pudieron cargar los cursos. Reintenta." }
+        finally { ocupado = false }
+    }
     var cursoSeleccionado by remember {
         mutableStateOf<CursoMartini?>(null)
     }
@@ -168,6 +128,8 @@ fun CoursesScreen(
             }
         }
 
+        if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = { recarga++ }) { Text("Reintentar") } }
         when {
             leccionSeleccionada != null -> {
                 val leccion = leccionSeleccionada!!
@@ -195,6 +157,17 @@ fun CoursesScreen(
 
                     Spacer(Modifier.height(25.dp))
 
+                    val clave = "${cursoSeleccionado!!.id}:${leccion.indice}"
+                    Button(enabled = !ocupado && clave !in progreso, onClick = {
+                        scope.launch {
+                            ocupado = true
+                            error = null
+                            try { progreso = api.progreso(ProgresoDto(setOf(clave))).lecciones }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { error = "No se pudo guardar el progreso." }
+                            finally { ocupado = false }
+                        }
+                    }) { Text(if (clave in progreso) "Lección completada" else "Marcar como completada") }
                     Button(
                         onClick = {
                             leccionSeleccionada = null
@@ -245,7 +218,7 @@ fun CoursesScreen(
                             )
                         ) {
                             Text(
-                                text = leccion.titulo,
+                                text = leccion.titulo + if ("${curso.id}:${leccion.indice}" in progreso) " ✓" else "",
                                 modifier = Modifier.padding(18.dp),
                                 fontWeight = FontWeight.Bold,
                                 color = VerdePino
@@ -311,7 +284,7 @@ fun CoursesScreen(
                                     Spacer(Modifier.height(8.dp))
 
                                     Text(
-                                        text = "${curso.lecciones.size} lecciones • Ver curso",
+                                        text = "${curso.lecciones.count { "${curso.id}:${it.indice}" in progreso }}/${curso.lecciones.size} lecciones • Ver curso",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = VerdePino

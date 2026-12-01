@@ -4,6 +4,11 @@ package com.example.proyectomartini.viewmodel
 import android.app.Application
 import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.proyectomartini.data.repository.AuthRepository
+import com.example.proyectomartini.data.repository.PerfilRemotoRepository
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import com.example.proyectomartini.data.repository.ProfileRepository
 import com.example.proyectomartini.data.repository.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +31,11 @@ data class EditProfileUiState(
     val telefonoError: String? = null,
     val negocioError: String? = null,
     val interesesError: String? = null,
-    val guardadoExitoso: Boolean = false
+    val guardadoExitoso: Boolean = false,
+    val cargando: Boolean = true,
+    val listo: Boolean = false,
+    val guardando: Boolean = false,
+    val errorRemoto: String? = null
 )
 
 class EditProfileViewModel(
@@ -34,24 +43,41 @@ class EditProfileViewModel(
 ) : AndroidViewModel(application) {
 
     private val repository = ProfileRepository(application)
-    private val perfil = repository.obtenerPerfil()
-
-    private val _uiState = MutableStateFlow(
-        EditProfileUiState(
-            nombre = perfil.nombre,
-            correo = perfil.correo,
-            telefono = perfil.telefono,
-            tipoNegocio = perfil.tipoNegocio,
-            intereses = perfil.intereses,
-            foto = perfil.foto,
-            nombreEmpresa = perfil.nombreEmpresa,
-            direccionEmpresa = perfil.direccionEmpresa,
-            cargoEmpresa = perfil.cargoEmpresa,
-            descripcionEmpresa = perfil.descripcionEmpresa
-        )
-    )
-
+    private val auth = AuthRepository(application)
+    private val token = auth.obtenerToken()
+    private val remoto = PerfilRemotoRepository { token }
+    private var fotoServidor: String? = null
+    private val _uiState = MutableStateFlow(EditProfileUiState())
     val uiState = _uiState.asStateFlow()
+
+    init { cargarPerfil() }
+
+    fun cargarPerfil() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(cargando = true, listo = false, errorRemoto = null) }
+            try {
+                check(token != null && auth.obtenerToken() == token)
+                val p = remoto.obtenerPerfil()
+                check(auth.obtenerToken() == token)
+                fotoServidor = p.foto.takeIf { it.isNotBlank() }
+                _uiState.value = EditProfileUiState(
+                    nombre = p.nombre, correo = p.correo, telefono = p.telefono,
+                    tipoNegocio = p.tipoNegocio, intereses = p.intereses,
+                    foto = repository.fotoLocal(), nombreEmpresa = p.nombreEmpresa,
+                    direccionEmpresa = p.direccionEmpresa, cargoEmpresa = p.cargoEmpresa,
+                    descripcionEmpresa = p.descripcionEmpresa, cargando = false, listo = true
+                )
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _uiState.update { it.copy(cargando = false, errorRemoto = "No se pudo cargar el perfil. Revisa la conexión o vuelve a iniciar sesión.") }
+            }
+        }
+    }
+
+    fun nuevoArchivoFoto(): java.io.File {
+        check(token != null && auth.obtenerToken() == token)
+        return repository.nuevoArchivoFoto()
+    }
 
     fun cambiarNombre(valor: String) {
         _uiState.update {
@@ -158,8 +184,9 @@ class EditProfileViewModel(
         }
     }
 
-    fun guardarPerfil(): Boolean {
+    fun guardarPerfil() {
         val estado = _uiState.value
+        if (!estado.listo || estado.guardando) return
 
         val nombreError = if (estado.nombre.trim().length < 2) {
             "Ingresa un nombre válido"
@@ -203,12 +230,16 @@ class EditProfileViewModel(
                 telefonoError = telefonoError,
                 negocioError = negocioError,
                 interesesError = interesesError,
-                guardadoExitoso = valido
+                guardadoExitoso = false, errorRemoto = null
             )
         }
 
-        if (valido) {
-            repository.guardarPerfil(
+        if (!valido) return
+        _uiState.update { it.copy(guardando = true) }
+        viewModelScope.launch {
+            try {
+                check(token != null && auth.obtenerToken() == token)
+                val actualizado = remoto.guardarPerfil(
                 UserProfile(
                     nombre = estado.nombre.trim(),
                     correo = estado.correo.trim(),
@@ -220,10 +251,18 @@ class EditProfileViewModel(
                     direccionEmpresa = estado.direccionEmpresa.trim(),
                     cargoEmpresa = estado.cargoEmpresa.trim(),
                     descripcionEmpresa = estado.descripcionEmpresa.trim()
+                ), fotoServidor
                 )
-            )
+                check(auth.obtenerToken() == token)
+                fotoServidor = actualizado.foto.takeIf { it.isNotBlank() }
+                repository.guardarPerfil(actualizado.copy(foto = estado.foto))
+                _uiState.update { it.copy(guardadoExitoso = true) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _uiState.update { it.copy(errorRemoto = "No se pudo confirmar el guardado. Revisa la conexión y vuelve a intentar.") }
+            } finally {
+                _uiState.update { it.copy(guardando = false) }
+            }
         }
-
-        return valido
     }
 }

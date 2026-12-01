@@ -26,6 +26,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.proyectomartini.data.repository.ProfileRepository
+import com.example.proyectomartini.data.repository.AuthRepository
+import com.example.proyectomartini.data.repository.PerfilRemotoRepository
+import com.example.proyectomartini.data.repository.UserProfile
+import kotlinx.coroutines.CancellationException
 import com.example.proyectomartini.ui.theme.*
 
 @Composable
@@ -40,27 +44,42 @@ fun ProfileScreen(
         ProfileRepository(context)
     }
 
-    var perfil by remember {
-        mutableStateOf(repository.obtenerPerfil())
-    }
-
-    var actualizacion by remember {
-        mutableIntStateOf(0)
-    }
-
+    val auth = remember(context) { AuthRepository(context) }
+    val token = auth.obtenerToken()
+    var perfil by remember(token) { mutableStateOf(UserProfile()) }
+    var actualizacion by remember { mutableIntStateOf(0) }
+    var cargando by remember(token) { mutableStateOf(true) }
+    var error by remember(token) { mutableStateOf<String?>(null) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, evento ->
-            if (evento == Lifecycle.Event.ON_RESUME) {
-                perfil = repository.obtenerPerfil()
-                actualizacion++
-            }
+            if (evento == Lifecycle.Event.ON_RESUME) actualizacion++
         }
-
         lifecycleOwner.lifecycle.addObserver(observer)
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(token, actualizacion) {
+        cargando = true
+        error = null
+        perfil = UserProfile()
+        try {
+            check(token != null)
+            val remoto = PerfilRemotoRepository { token }.obtenerPerfil()
+            check(auth.obtenerToken() == token)
+            perfil = remoto.copy(foto = repository.fotoLocal())
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = "No se pudo cargar el perfil. Revisa la conexión o vuelve a iniciar sesión." }
+        finally { cargando = false }
+    }
+    if (cargando || error != null) {
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
+            if (cargando) CircularProgressIndicator()
+            else {
+                Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                Button(onClick = { actualizacion++ }) { Text("Reintentar") }
+            }
+            TextButton(onClick = onLogoutClick) { Text("Cerrar sesión") }
         }
+        return
     }
 
     val foto = remember(perfil.foto, actualizacion) {

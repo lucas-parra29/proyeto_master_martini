@@ -58,10 +58,7 @@ fun EditProfileScreen(
 
     fun guardarImagen(bitmap: Bitmap) {
         try {
-            val archivo = File(
-                context.filesDir,
-                "foto_perfil.png"
-            )
+            val archivo = editViewModel.nuevoArchivoFoto()
 
             archivo.outputStream().use { salida ->
                 bitmap.compress(
@@ -127,6 +124,19 @@ fun EditProfileScreen(
         }
     }
 
+    if (estado.cargando || estado.guardando || !estado.listo) {
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
+            TextButton(onClick = onBackClick, enabled = !estado.guardando) { Text("Volver") }
+            if (estado.cargando || estado.guardando) {
+                CircularProgressIndicator()
+                Text(if (estado.guardando) "Guardando perfil..." else "Cargando perfil...")
+            } else {
+                Text(estado.errorRemoto.orEmpty(), color = MaterialTheme.colorScheme.error)
+                Button(onClick = editViewModel::cargarPerfil) { Text("Reintentar") }
+            }
+        }
+        return
+    }
     val foto = remember(estado.foto, mensajeFoto) {
         if (estado.foto.isNotEmpty()) {
             try {
@@ -256,6 +266,7 @@ fun EditProfileScreen(
                 valor = estado.correo,
                 error = estado.correoError,
                 tipoTeclado = KeyboardType.Email,
+                soloLectura = true,
                 onValueChange = editViewModel::cambiarCorreo
             )
 
@@ -409,6 +420,7 @@ fun EditProfileScreen(
                 )
             }
 
+            estado.errorRemoto?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (estado.guardadoExitoso) {
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -498,10 +510,12 @@ private fun CampoPerfil(
     valor: String,
     error: String?,
     onValueChange: (String) -> Unit,
-    tipoTeclado: KeyboardType = KeyboardType.Text
+    tipoTeclado: KeyboardType = KeyboardType.Text,
+    soloLectura: Boolean = false
 ) {
     OutlinedTextField(
         value = valor,
+        readOnly = soloLectura,
         onValueChange = onValueChange,
         label = { Text(titulo) },
         modifier = Modifier.fillMaxWidth(),

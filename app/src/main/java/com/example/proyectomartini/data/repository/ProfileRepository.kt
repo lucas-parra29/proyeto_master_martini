@@ -16,11 +16,22 @@ data class UserProfile(
     val descripcionEmpresa: String = ""
 )
 
-class ProfileRepository(context: Context) {
+class ProfileRepository(private val context: Context) {
 
-    private val preferences = context.getSharedPreferences(
-        "perfil_master_martini",
-        Context.MODE_PRIVATE
+    private val sesion = context.getSharedPreferences("auth_master_martini", Context.MODE_PRIVATE)
+    private fun claveCuenta(): String {
+        val correo = sesion.getString("correo", "").orEmpty().trim().lowercase(java.util.Locale.ROOT)
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(correo.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+    fun fotoLocal(): String = preferences.getString("foto", "").orEmpty()
+    fun guardarFotoLocal(ruta: String) { preferences.edit().putString("foto", ruta).apply() }
+    fun nuevoArchivoFoto(): java.io.File = java.io.File(context.filesDir,
+        "foto_${claveCuenta()}_${java.util.UUID.randomUUID()}.png")
+
+
+    private val preferences get() = context.getSharedPreferences(
+        "perfil_master_martini_${claveCuenta()}", Context.MODE_PRIVATE
     )
 
     fun obtenerPerfil(): UserProfile {

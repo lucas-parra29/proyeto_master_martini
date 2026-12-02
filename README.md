@@ -87,6 +87,39 @@ flowchart TD
 El backend almacena los recordatorios y Android programa
 las alarmas. No se utiliza un servicio de notificaciones push.
 
+### Herramientas de cocina
+
+- Ajuste de porciones con recalculo de ingredientes.
+- Ingreso manual de porciones originales y deseadas.
+- Calculadora de costos en pesos chilenos (CLP).
+- Calculo de costo total, costo por porcion y precio de venta.
+- Calculo de precio mediante margen sobre la venta.
+- Modo cocina guiado paso a paso.
+- Visualizacion de ingredientes ajustados.
+- Temporizadores con inicio, pausa, continuacion y cancelacion.
+- Notificaciones locales al finalizar los temporizadores.
+- Separacion de temporizadores por cuenta y receta.
+
+### Medallas y logros
+
+Sistema de reconocimiento basado en el progreso de aprendizaje
+almacenado en el microservicio Cursos.
+
+| Medalla | Requisito |
+|---|---|
+| Primer paso | Completar una leccion |
+| Aprendiz dedicado | Completar cinco lecciones |
+| Aprendiz avanzado | Completar diez lecciones |
+| Primer curso | Completar un curso |
+| Experto en formacion | Completar tres cursos |
+| Maestro Martini | Completar todos los cursos disponibles |
+
+Las medallas se calculan a partir del progreso existente.
+No requieren nuevas tablas ni modificaciones del backend.
+
+Las cinco mejoras conservan la interfaz original y utilizan
+los servicios remotos existentes cuando corresponde.
+
 ## Backend
 
 La aplicación utiliza el gateway HTTPS:
@@ -169,6 +202,60 @@ Se verificaron:
 Las diez pruebas manuales finales de alarmas fueron
 aprobadas el 1 de diciembre de 2026.
 
+## Resultados de validacion
+
+Resultados registrados al 1 de diciembre de 2026.
+
+### Pruebas unitarias Android
+
+| Clase | Pruebas aprobadas |
+|---|---:|
+| ExampleUnitTest | 1 |
+| ValidadorFormularioTest | 12 |
+| CostosRecetaTest | 24 |
+| CocinaTest | 20 |
+| LogrosMartiniTest | 24 |
+| **Total** | **81** |
+
+- Fallos: 0.
+- Errores: 0.
+- Pruebas omitidas: 0.
+
+### Pruebas de las nuevas funcionalidades
+
+| Etapa | Unitarias nuevas | Funcionales | Total |
+|---|---:|---:|---:|
+| Costos y porciones | 24 | 12 | 36 |
+| Cocina y temporizadores | 20 | 24 | 44 |
+| Medallas y logros | 24 | 20 | 44 |
+| Regresion e integracion final | 0 | 40 | 40 |
+| **Total** | **68** | **96** | **164** |
+
+Las pruebas funcionales fueron ejecutadas manualmente.
+
+### Analisis estatico Android Lint
+
+- Errores: 0.
+- Advertencias: 38.
+- Sugerencias: 3.
+- Compilacion: BUILD SUCCESSFUL.
+
+Se corrigieron dos errores de compatibilidad relacionados
+con los canales de notificaciones de Android.
+
+La version minima se mantiene en API 24.
+
+### Ejecucion de pruebas
+
+Desde la raiz del proyecto en PowerShell:
+
+    .\gradlew.bat clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+
+Los informes se generan en:
+
+- app/build/test-results/testDebugUnitTest/
+- app/build/reports/
+
 ## Limitaciones
 
 - La disponibilidad de las funciones remotas depende
@@ -179,6 +266,16 @@ aprobadas el 1 de diciembre de 2026.
   de reiniciar completamente el dispositivo.
 - No se incluye un servicio de notificaciones push.
 - La APK de entrega corresponde a una compilación debug.
+
+- Las porciones originales deben ingresarse manualmente.
+- Los ingredientes sin cantidades reconocidas conservan su texto.
+- Los calculos de costos son locales y sin historial remoto.
+- Los temporizadores pueden sufrir retrasos por restricciones de Android.
+- No se recuperan temporizadores tras reiniciar el dispositivo.
+- Las medallas dependen del catalogo y progreso de cursos.
+- No se incluyen certificados ni evaluaciones adicionales.
+- Android 7 no ha sido validado en un dispositivo real.
+- Permanecen advertencias no bloqueantes de Android Lint.
 
 ## Control de versiones
 

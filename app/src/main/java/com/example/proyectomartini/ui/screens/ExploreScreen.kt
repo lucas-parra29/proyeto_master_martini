@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
+import java.text.Normalizer
 
 data class ContenidoDemo(
     val titulo: String,
@@ -108,6 +109,24 @@ private val videosMartini = tutorialesMartini.map { tutorial ->
         tutorial.categoria,
         videoId = tutorial.id
     )
+}
+
+private val marcasDeAcento = Regex("\\p{M}+")
+private val separadoresDeVideo = Regex("[\\s_-]+")
+
+private fun claveVideo(valor: String): String =
+    Normalizer.normalize(valor.trim(), Normalizer.Form.NFD)
+        .replace(marcasDeAcento, "")
+        .lowercase()
+        .replace(separadoresDeVideo, " ")
+
+internal fun buscarVideoDelCatalogo(titulo: String): ContenidoDemo? {
+    videosMartini.firstOrNull { it.titulo == titulo || it.videoId == titulo }?.let { return it }
+
+    val clave = claveVideo(titulo)
+    return videosMartini.singleOrNull { video ->
+        claveVideo(video.titulo) == clave || video.videoId?.let(::claveVideo) == clave
+    }
 }
 
 val contenidosMartini: List<ContenidoDemo> =
@@ -285,7 +304,7 @@ fun ExploreScreen(
 
 
 @Composable
-private fun ImagenCatalogo(
+internal fun ImagenCatalogo(
     contenido: ContenidoDemo,
     modifier: Modifier
 ) {

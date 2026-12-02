@@ -12,7 +12,9 @@ class AcademiaMartiniTest {
     @Test fun catalogo() {
         val ids = tutorialesMartini.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertTrue(ids.containsAll(listOf("chocolate", "pastel", "helado", "gratin-bravo")))
+        assertTrue(ids.containsAll(listOf(
+            "torta_chocolate_avellana", "leche_asada", "helado_avellana", "gratin_papas"
+        )))
         assertTrue(tutorialesMartini.all { it.pasos.size == 3 && it.producto.isNotBlank() })
     }
 }

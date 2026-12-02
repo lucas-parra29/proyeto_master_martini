@@ -1,3 +1,4 @@
+
 package com.example.proyectomartini.viewmodel
 
 import android.app.Application
@@ -16,15 +17,27 @@ class FavoritosViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = FavoritoSincronizador(app)
 
     init {
-        viewModelScope.launch { repo.sincronizar() }
+        viewModelScope.launch {
+            repo.sincronizar()
+        }
     }
 
     val favoritos: StateFlow<List<FavoritoEntity>> = repo.favoritos
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
 
     val titulosFavoritos: StateFlow<Set<String>> = favoritos
-        .map { lista -> lista.map { it.titulo }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+        .map { lista ->
+            lista.map { it.titulo }.toSet()
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptySet()
+        )
 
     fun alternar(favorito: FavoritoEntity) {
         viewModelScope.launch {
@@ -33,6 +46,8 @@ class FavoritosViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun quitar(titulo: String) {
-        viewModelScope.launch { repo.quitar(titulo) }
+        viewModelScope.launch {
+            repo.quitar(titulo)
+        }
     }
 }

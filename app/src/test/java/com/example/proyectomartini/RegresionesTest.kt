@@ -1,5 +1,7 @@
 package com.example.proyectomartini
 
+import com.example.proyectomartini.ui.screens.buscarVideoDelCatalogo
+import com.example.proyectomartini.ui.screens.contenidosMartini
 import com.example.proyectomartini.utils.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,5 +23,19 @@ class RegresionesTest {
         assertTrue(VideoMartini.navegacionPermitida(VideoMartini.pagina("VglM0C55oZ0")))
         assertFalse(VideoMartini.navegacionPermitida("https://youtube.com.example.org"))
         assertFalse(VideoMartini.navegacionPermitida("intent://youtube.com"))
+    }
+
+    @Test fun favoritosResuelvenElMismoVideoQueExplorar() {
+        val videos = contenidosMartini.filter { it.tipo == "VIDEO" }
+        assertTrue(videos.isNotEmpty())
+        videos.forEach { video ->
+            assertSame(video, buscarVideoDelCatalogo(video.titulo))
+            assertSame(video, buscarVideoDelCatalogo(requireNotNull(video.videoId)))
+        }
+
+        val crema = videos.single { it.videoId == "crema_brocoli" }
+        assertSame(crema, buscarVideoDelCatalogo("  CREMA   DE BROCOLI  "))
+        assertSame(crema, buscarVideoDelCatalogo("crema-brocoli"))
+        assertNull(buscarVideoDelCatalogo("Video sin correspondencia"))
     }
 }

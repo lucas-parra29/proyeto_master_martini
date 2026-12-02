@@ -16,3 +16,10 @@ local.properties
 
 /firma/
 /app/build/
+
+# Archivos privados de firma
+*.jks
+*.keystore
+*.p12
+firma/clave-local.txt
+local.properties

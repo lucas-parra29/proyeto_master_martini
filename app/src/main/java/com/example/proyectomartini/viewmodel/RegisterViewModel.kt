@@ -34,14 +34,27 @@ data class RegisterUiState(
 
 class RegisterViewModel internal constructor(
     application: Application,
-    private val auth: AuthRepository
+    private val auth: AuthRepository,
+    private val servicios: ServiciosRepository,
+    private val perfiles: ProfileRepository
 ) : AndroidViewModel(application) {
 
-    constructor(application: Application) :
-            this(application, AuthRepository(application))
+    constructor(application: Application) : this(
+        application,
+        AuthRepository(application),
+        ServiciosRepository(application),
+        ProfileRepository(application)
+    )
 
-    private val servicios = ServiciosRepository(application)
-    private val perfiles = ProfileRepository(application)
+    internal constructor(
+        application: Application,
+        auth: AuthRepository
+    ) : this(
+        application,
+        auth,
+        ServiciosRepository(application),
+        ProfileRepository(application)
+    )
 
     private val state = MutableStateFlow(RegisterUiState())
 
@@ -52,7 +65,6 @@ class RegisterViewModel internal constructor(
     fun modificar(
         cambio: (RegisterUiState) -> RegisterUiState
     ) {
-
         if (state.value.cargando || state.value.terminado) return
 
         state.update {
@@ -64,15 +76,12 @@ class RegisterViewModel internal constructor(
     }
 
     fun volver() {
-
         if (cuentaCreada != null) {
-
             state.update {
                 it.copy(
                     mensaje = "Tu cuenta ya fue creada. Completa el guardado de tus intereses."
                 )
             }
-
             return
         }
 
@@ -84,7 +93,6 @@ class RegisterViewModel internal constructor(
     }
 
     fun omitirIntereses() {
-
         if (
             state.value.paso != 1 ||
             state.value.cargando ||
@@ -101,56 +109,41 @@ class RegisterViewModel internal constructor(
     }
 
     fun continuar() {
-
         val actual = state.value
 
         if (actual.cargando || actual.terminado) return
 
         // Primera etapa: datos personales.
         if (actual.paso == 0) {
-
             val perfil = actual.perfil
 
             val errores = listOf(
-
-                "nombre" to ValidadorFormulario
-                    .validarNombre(perfil.nombre),
-
-                "correo" to ValidadorFormulario
-                    .validarCorreo(perfil.correo.trim()),
-
-                "password" to ValidadorFormulario
-                    .validarPasswordRegistro(actual.password),
-
-                "confirmacion" to ValidadorFormulario
-                    .validarConfirmarPassword(
-                        actual.password,
-                        actual.confirmacion
-                    )
-
+                "nombre" to ValidadorFormulario.validarNombre(perfil.nombre),
+                "correo" to ValidadorFormulario.validarCorreo(perfil.correo.trim()),
+                "password" to ValidadorFormulario.validarPasswordRegistro(actual.password),
+                "confirmacion" to ValidadorFormulario.validarConfirmarPassword(
+                    actual.password,
+                    actual.confirmacion
+                )
             ).mapNotNull { (campo, error) ->
                 error?.let { campo to it }
             }.toMap()
 
             if (errores.isNotEmpty()) {
-
                 state.update {
                     it.copy(errores = errores)
                 }
-
                 return
             }
 
             modificar {
                 it.copy(paso = 1)
             }
-
             return
         }
 
         // Segunda etapa: intereses profesionales.
         val p = actual.perfil
-
         val correo = p.correo.trim().lowercase()
 
         val interesesSeleccionados =
@@ -167,21 +160,15 @@ class RegisterViewModel internal constructor(
         }
 
         viewModelScope.launch {
-
             try {
-
-                // Evitar duplicar una cuenta si el
-                // registro anterior quedo incompleto.
-
+                // Evitar duplicar una cuenta si el registro anterior
+                // quedó incompleto.
                 val resultado = if (cuentaCreada == correo) {
-
                     auth.iniciarSesion(
                         correo,
                         actual.password
                     )
-
                 } else {
-
                     auth.registrar(
                         p.nombre.trim(),
                         correo,
@@ -190,158 +177,89 @@ class RegisterViewModel internal constructor(
                 }
 
                 when (resultado) {
-
                     is ResultadoAuth.Exito -> {
-
                         cuentaCreada = correo
 
-                        check(
-                            auth.correoSesion() == correo
-                        ) {
+                        check(auth.correoSesion() == correo) {
                             "La sesión no corresponde al registro"
                         }
 
                         // Obtener el perfil creado en AWS.
-
                         val remoto = servicios.api.perfil()
 
                         check(
-                            remoto.correo.orEmpty()
-                                .equals(correo, ignoreCase = true)
+                            remoto.correo.equals(correo, ignoreCase = true)
                         ) {
                             "El perfil no corresponde a la cuenta"
                         }
 
                         // Guardar los intereses sin sobrescribir
                         // los datos empresariales existentes.
-
                         servicios.api.editar(
-
                             PerfilActualizacion(
-
                                 nombre = p.nombre.trim(),
-
-                                telefono =
-                                    remoto.telefono.orEmpty(),
-
-                                tipoNegocio =
-                                    remoto.tipoNegocio.orEmpty(),
-
+                                telefono = remoto.telefono,
+                                tipoNegocio = remoto.tipoNegocio,
                                 intereses = interesesTexto,
-
                                 foto = remoto.foto,
-
-                                nombreEmpresa =
-                                    remoto.nombreEmpresa.orEmpty(),
-
-                                direccionEmpresa =
-                                    remoto.direccionEmpresa.orEmpty(),
-
-                                cargoEmpresa =
-                                    remoto.cargoEmpresa.orEmpty(),
-
-                                descripcionEmpresa =
-                                    remoto.descripcionEmpresa.orEmpty(),
-
-                                tamanoEmpresa =
-                                    remoto.tamanoEmpresa,
-
-                                rutEmpresa =
-                                    remoto.rutEmpresa,
-
-                                declaraEmpresa =
-                                    remoto.declaraEmpresa
+                                nombreEmpresa = remoto.nombreEmpresa,
+                                direccionEmpresa = remoto.direccionEmpresa,
+                                cargoEmpresa = remoto.cargoEmpresa,
+                                descripcionEmpresa = remoto.descripcionEmpresa,
+                                tamanoEmpresa = remoto.tamanoEmpresa,
+                                rutEmpresa = remoto.rutEmpresa,
+                                declaraEmpresa = remoto.declaraEmpresa
                             )
                         )
 
                         // Confirmar los datos guardados en MySQL.
-
-                        val confirmado =
-                            servicios.api.perfil()
+                        val confirmado = servicios.api.perfil()
 
                         check(
-                            confirmado.correo.orEmpty()
-                                .equals(correo, ignoreCase = true)
+                            confirmado.correo.equals(correo, ignoreCase = true)
                         ) {
                             "No coincide la cuenta del perfil"
                         }
 
                         val interesesGuardados =
-                            PerfilCompleto.intereses(
-                                confirmado.intereses.orEmpty()
-                            )
+                            PerfilCompleto.intereses(confirmado.intereses)
 
-                        if (
-                            interesesGuardados !=
-                            interesesSeleccionados
-                        ) {
-
+                        if (interesesGuardados != interesesSeleccionados) {
                             state.update {
                                 it.copy(
                                     mensaje = "Tu cuenta fue creada, pero el servidor no confirmó tus intereses. Presiona Crear cuenta para reintentar."
                                 )
                             }
-
                             return@launch
                         }
 
-                        check(
-                            auth.correoSesion() == correo
-                        ) {
+                        check(auth.correoSesion() == correo) {
                             "La sesión ha cambiado"
                         }
 
-                        // Guardar una copia local del perfil
-                        // confirmado por el backend.
-
+                        // Guardar una copia local del perfil confirmado.
                         perfiles.guardarPerfil(
-
                             UserProfile(
-
-                                nombre = confirmado.nombre
-                                    .orEmpty()
-                                    .ifBlank { p.nombre.trim() },
-
+                                nombre = confirmado.nombre.ifBlank {
+                                    p.nombre.trim()
+                                },
                                 correo = correo,
-
-                                telefono =
-                                    confirmado.telefono.orEmpty(),
-
-                                tipoNegocio =
-                                    confirmado.tipoNegocio.orEmpty(),
-
-                                intereses =
-                                    confirmado.intereses.orEmpty(),
-
-                                foto =
-                                    confirmado.foto.orEmpty(),
-
-                                nombreEmpresa =
-                                    confirmado.nombreEmpresa.orEmpty(),
-
-                                direccionEmpresa =
-                                    confirmado.direccionEmpresa.orEmpty(),
-
-                                cargoEmpresa =
-                                    confirmado.cargoEmpresa.orEmpty(),
-
-                                descripcionEmpresa =
-                                    confirmado.descripcionEmpresa.orEmpty(),
-
-                                tamanoEmpresa =
-                                    confirmado.tamanoEmpresa.orEmpty(),
-
-                                rutEmpresa =
-                                    confirmado.rutEmpresa.orEmpty(),
-
-                                declaraEmpresa =
-                                    confirmado.declaraEmpresa
+                                telefono = confirmado.telefono,
+                                tipoNegocio = confirmado.tipoNegocio,
+                                intereses = confirmado.intereses,
+                                foto = confirmado.foto.orEmpty(),
+                                nombreEmpresa = confirmado.nombreEmpresa,
+                                direccionEmpresa = confirmado.direccionEmpresa,
+                                cargoEmpresa = confirmado.cargoEmpresa,
+                                descripcionEmpresa = confirmado.descripcionEmpresa,
+                                tamanoEmpresa = confirmado.tamanoEmpresa.orEmpty(),
+                                rutEmpresa = confirmado.rutEmpresa.orEmpty(),
+                                declaraEmpresa = confirmado.declaraEmpresa
                             )
                         )
 
-                        // Finalizar el registro solamente
-                        // cuando el servidor confirme los datos.
-
+                        // Finalizar solamente cuando el servidor
+                        // confirme los datos.
                         state.update {
                             it.copy(
                                 password = "",
@@ -353,7 +271,6 @@ class RegisterViewModel internal constructor(
                     }
 
                     is ResultadoAuth.Error -> {
-
                         state.update {
                             it.copy(
                                 mensaje = resultado.mensaje
@@ -363,26 +280,20 @@ class RegisterViewModel internal constructor(
                 }
 
             } catch (e: CancellationException) {
-
                 throw e
 
             } catch (e: HttpException) {
-
                 state.update {
                     it.copy(
                         mensaje = if (cuentaCreada != null) {
-
                             "La cuenta fue creada, pero no se pudieron guardar los intereses. Error del servidor: ${e.code()}. Reintenta."
-
                         } else {
-
                             "Error del servidor: ${e.code()}."
                         }
                     )
                 }
 
             } catch (e: IOException) {
-
                 state.update {
                     it.copy(
                         mensaje = "No se pudo conectar con el servidor. Revisa tu conexión y reintenta."
@@ -390,28 +301,22 @@ class RegisterViewModel internal constructor(
                 }
 
             } catch (e: Exception) {
-
                 state.update {
                     it.copy(
                         mensaje = if (cuentaCreada != null) {
-
                             "Tu cuenta fue creada, pero no se pudo confirmar el perfil. Reintenta o inicia sesión y completa tus datos."
-
                         } else {
-
                             "No se pudo completar el registro."
                         }
                     )
                 }
 
             } finally {
-
-                // Cerrar la sesion temporal del registro.
+                // Cerrar la sesión temporal del registro.
                 if (
                     cuentaCreada == correo &&
                     auth.correoSesion() == correo
                 ) {
-
                     auth.cerrarSesion()
                 }
 

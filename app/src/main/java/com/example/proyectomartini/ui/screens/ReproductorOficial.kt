@@ -2,124 +2,218 @@
 package com.example.proyectomartini.ui.screens
 
 import android.content.Context
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.content.SharedPreferences
+
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.datasource.RawResourceDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+
+import com.example.proyectomartini.R
 import com.example.proyectomartini.data.repository.AuthRepository
 import com.example.proyectomartini.utils.IdentidadLocal
+
 import kotlinx.coroutines.delay
-import org.json.JSONArray
 
-internal data class VideoOficial(
-    val id: String,
-    val titulo: String,
-    val duracion: String
-)
-
-internal val videosOficiales = mapOf(
-    "chocolate" to VideoOficial(
-        "v_WinlHRQt0",
-        "Tips y usos del chocolate con la chef Lili Cañete",
-        "8:18"
-    ),
-    "pastel" to VideoOficial(
-        "3n-h0n7Ttks",
-        "Cómo utilizar la crema vegetal Bravo Crem",
-        "0:43"
-    ),
-    "helado" to VideoOficial(
-        "R2N_oOG0xI8",
-        "Helado artesanal de frutos del bosque",
-        "0:56"
-    ),
-    "torta-avellana" to VideoOficial(
-        "ZwOkabO177M",
-        "Torta de chocolate y avellana",
-        "1:17"
-    ),
-    "crema-delice" to VideoOficial(
-        "1U1twaw6bP0",
-        "Cómo usar las cremas Delice en polvo",
-        "1:01"
-    ),
-    "gratin-bravo" to VideoOficial(
-        "UJAF5sEBgnA",
-        "Gratín de papas",
-        "0:52"
-    )
-)
-
-internal fun preferenciasVideos(context: Context) =
-    context.getSharedPreferences(
+internal fun preferenciasVideos(context: Context): SharedPreferences {
+    return context.getSharedPreferences(
         "video_martini_" +
                 IdentidadLocal.clave(
                     AuthRepository(context).correoSesion()
                 ),
         Context.MODE_PRIVATE
     )
+}
+
+private fun recursoVideo(id: String): Int {
+    return when (id) {
+        "arroz_con_leche" -> R.raw.arroz_con_leche
+        "crema_brocoli" -> R.raw.crema_brocoli
+        "fetuccini_setas" -> R.raw.fetuccini_setas
+        "gratin_papas" -> R.raw.gratin_papas
+        "helado_avellana" -> R.raw.helado_avellana
+        "helado_frutos_bosque" -> R.raw.helado_frutos_bosque
+        "leche_asada" -> R.raw.leche_asada
+        "lomo_strogonoff" -> R.raw.lomo_strogonoff
+        "panna_cotta" -> R.raw.panna_cotta
+        "pudin_chia" -> R.raw.pudin_chia
+        "torta_chocolate_avellana" -> R.raw.torta_chocolate_avellana
+        else -> 0
+    }
+}
+
+internal fun marcarVideoVisto(
+    prefs: SharedPreferences,
+    id: String
+) {
+    val vistos = prefs.getStringSet(
+        "videos_vistos",
+        emptySet()
+    )?.toMutableSet() ?: mutableSetOf()
+
+    if (vistos.add(id)) {
+        prefs.edit()
+            .putStringSet("videos_vistos", vistos)
+            .apply()
+    }
+}
+
+private fun formatoTiempo(ms: Long): String {
+    val segundos = (ms.coerceAtLeast(0L) / 1000L)
+    return "%d:%02d".format(
+        segundos / 60,
+        segundos % 60
+    )
+}
 
 @Composable
 internal fun ReproductorOficial(
-    video: VideoOficial,
-    onDemo: (() -> Unit)? = null
+    videoId: String,
+    prefs: SharedPreferences,
+    onProgress: (Int) -> Unit = {},
+    onCompleted: () -> Unit = {}
 ) {
-
     val context = LocalContext.current
-
-    val prefs = remember(context) {
-        preferenciasVideos(context)
-    }
-
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    var intento by remember(video.id) {
-        mutableIntStateOf(0)
+    val rawId = recursoVideo(videoId)
+    val clave = "local_$videoId"
+
+    if (rawId == 0) {
+        Text(
+            "No se encontró el archivo de este video.",
+            color = MaterialTheme.colorScheme.error
+        )
+        return
     }
 
-    var listo by remember(video.id, intento) {
+    var listo by remember(videoId) {
         mutableStateOf(false)
     }
 
-    var error by remember(video.id, intento) {
-        mutableIntStateOf(0)
+    var error by remember(videoId) {
+        mutableStateOf<String?>(null)
     }
 
-    var web by remember(video.id, intento) {
-        mutableStateOf<WebView?>(null)
+    var reproduciendo by remember(videoId) {
+        mutableStateOf(false)
     }
 
-    val clave = "yt_${video.id}"
+    var duracion by remember(videoId) {
+        mutableLongStateOf(0L)
+    }
 
-    DisposableEffect(lifecycle, web) {
+    var posicion by remember(videoId) {
+        mutableLongStateOf(
+            prefs.getInt(clave, 0).toLong()
+        )
+    }
+
+    val player = remember(context, videoId) {
+        ExoPlayer.Builder(context).build().apply {
+            val uri = RawResourceDataSource.buildRawResourceUri(rawId)
+
+            setMediaItem(MediaItem.fromUri(uri))
+
+            playWhenReady = false
+
+            seekTo(posicion)
+
+            prepare()
+        }
+    }
+
+    DisposableEffect(player, videoId) {
+
+        val listener = object : Player.Listener {
+
+            override fun onPlaybackStateChanged(state: Int) {
+
+                listo = state == Player.STATE_READY ||
+                        state == Player.STATE_ENDED
+
+                if (state == Player.STATE_READY) {
+                    duracion = player.duration
+                        .takeIf { it != C.TIME_UNSET }
+                        ?.coerceAtLeast(0L) ?: 0L
+                }
+
+                if (state == Player.STATE_ENDED) {
+                    reproduciendo = false
+
+                    prefs.edit()
+                        .remove(clave)
+                        .apply()
+
+                    posicion = 0L
+                    onProgress(0)
+                    marcarVideoVisto(prefs, videoId)
+                    onCompleted()
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                reproduciendo = isPlaying
+            }
+
+            override fun onPlayerError(
+                playbackException: androidx.media3.common.PlaybackException
+            ) {
+                error = playbackException.message
+                    ?: "No se pudo reproducir el video."
+
+                reproduciendo = false
+                listo = false
+            }
+        }
+
+        player.addListener(listener)
+
+        onDispose {
+            posicion = player.currentPosition.coerceAtLeast(0L)
+
+            prefs.edit()
+                .putInt(clave, posicion.toInt())
+                .apply()
+
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    DisposableEffect(lifecycle, player) {
 
         val observer = LifecycleEventObserver { _, event ->
 
-            when (event) {
+            if (event == Lifecycle.Event.ON_PAUSE) {
 
-                Lifecycle.Event.ON_PAUSE -> {
+                posicion = player.currentPosition.coerceAtLeast(0L)
 
-                    web?.evaluateJavascript(
-                        "if(window.player && player.pauseVideo) player.pauseVideo();",
-                        null
-                    )
+                prefs.edit()
+                    .putInt(clave, posicion.toInt())
+                    .apply()
 
-                    web?.onPause()
-                }
-
-                Lifecycle.Event.ON_RESUME ->
-                    web?.onResume()
-
-                else -> Unit
+                player.pause()
             }
         }
 
@@ -130,223 +224,200 @@ internal fun ReproductorOficial(
         }
     }
 
-    LaunchedEffect(web, intento) {
+    LaunchedEffect(player) {
 
-        val vista = web ?: return@LaunchedEffect
-        var espera = 0
+        while (true) {
 
-        while (error == 0) {
+            posicion = player.currentPosition.coerceAtLeast(0L)
 
-            vista.evaluateJavascript(
-                "window.mmStatus ? window.mmStatus() : null"
-            ) { value ->
+            reproduciendo = player.isPlaying
 
-                val datos = runCatching {
-                    JSONArray(value)
-                }.getOrNull()
+            if (duracion > 0L && posicion > 0L) {
 
-                if (datos != null) {
+                prefs.edit()
+                    .putInt(clave, posicion.toInt())
+                    .apply()
 
-                    listo = datos.optBoolean(0)
+                onProgress(posicion.toInt())
 
-                    val codigo = datos.optInt(1)
-
-                    if (codigo != 0) error = codigo
-
-                    val segundos = datos.optInt(2, -1)
-
-                    if (listo && segundos >= 0) {
-
-                        prefs.edit()
-                            .putInt(clave, segundos)
-                            .apply()
-
-                        if (segundos >= 10) {
-
-                            videosOficiales.entries
-                                .firstOrNull {
-                                    it.value.id == video.id
-                                }?.key?.let {
-                                    marcarVideoVisto(prefs, it)
-                                }
-                        }
-                    }
+                if (posicion >= 10_000L) {
+                    marcarVideoVisto(prefs, videoId)
                 }
             }
 
-            delay(1000)
-
-            if (!listo && ++espera >= 30 && error == 0) {
-                error = -1
-            }
+            delay(700)
         }
     }
 
-    key(video.id, intento) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
 
         AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 205.dp)
-                .aspectRatio(16f / 9f),
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(15.dp))
+                .background(MaterialTheme.colorScheme.surface),
 
             factory = { ctx ->
 
-                val origen = "https://${ctx.packageName}"
-                val inicio = prefs.getInt(clave, 0)
+                PlayerView(ctx).apply {
 
-                WebView(ctx).apply {
+                    this.player = player
 
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.mediaPlaybackRequiresUserGesture = true
+                    useController = false
 
-                    webViewClient = object : WebViewClient() {
+                    resizeMode =
+                        AspectRatioFrameLayout.RESIZE_MODE_FIT
 
-                        override fun shouldOverrideUrlLoading(
-                            view: WebView,
-                            request: WebResourceRequest
-                        ): Boolean {
-
-                            return request.isForMainFrame &&
-                                    request.url.host != ctx.packageName
-                        }
-                    }
-
-                    loadDataWithBaseURL(
-                        "$origen/",
-                        paginaVideo(video.id, origen, inicio),
-                        "text/html",
-                        "UTF-8",
-                        null
+                    setShowBuffering(
+                        PlayerView.SHOW_BUFFERING_WHEN_PLAYING
                     )
 
-                    web = this
+                    setKeepContentOnPlayerReset(true)
                 }
             },
 
-            onRelease = {
-                if (web === it) web = null
-                it.stopLoading()
-                it.destroy()
+            update = { view ->
+                view.player = player
             }
         )
-    }
 
-    if (error != 0) {
+        if (error != null) {
 
-        val mensaje = when (error) {
+            Text(
+                error ?: "Error de reproducción",
+                color = MaterialTheme.colorScheme.error
+            )
 
-            100 -> "El video ya no está disponible."
-            101, 150 -> "El propietario no permite reproducir este video dentro de la app."
-            153 -> "YouTube no pudo verificar la identidad del reproductor."
-            -1 -> "El reproductor tardó demasiado en responder."
-            else -> "No se pudo reproducir el video."
+            OutlinedButton(
+                onClick = {
+                    error = null
+                    listo = false
+                    player.prepare()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Reintentar video")
+            }
+
+        } else if (!listo) {
+
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                "Preparando video...",
+                style = MaterialTheme.typography.bodySmall
+            )
         }
 
-        Text(
-            "$mensaje (Código: $error)",
-            color = MaterialTheme.colorScheme.error
+        Slider(
+            value = posicion.toFloat().coerceIn(
+                0f,
+                duracion.coerceAtLeast(1L).toFloat()
+            ),
+            onValueChange = {
+                posicion = it.toLong()
+            },
+            onValueChangeFinished = {
+                player.seekTo(posicion.coerceIn(0L, duracion))
+            },
+            valueRange = 0f..duracion.coerceAtLeast(1L).toFloat(),
+            enabled = listo && error == null && duracion > 0L,
+            modifier = Modifier.fillMaxWidth()
         )
 
-        Button(
-            onClick = { intento++ },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Reintentar")
+            Text(formatoTiempo(posicion))
+            Text(formatoTiempo(duracion))
         }
 
-    } else if (!listo) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
 
-        LinearProgressIndicator(
-            Modifier.fillMaxWidth()
-        )
-    }
+            IconButton(
+                onClick = {
+                    player.seekTo(
+                        (player.currentPosition - 10_000L)
+                            .coerceAtLeast(0L)
+                    )
+                },
+                enabled = listo && error == null
+            ) {
+                Icon(
+                    Icons.Default.Replay10,
+                    contentDescription = "Retroceder 10 segundos"
+                )
+            }
 
-    if (onDemo != null) {
+            FilledTonalButton(
+                onClick = {
+                    if (player.isPlaying) {
+                        player.pause()
+                    } else {
+                        player.play()
+                    }
+                },
+                enabled = listo && error == null
+            ) {
+                Icon(
+                    if (reproduciendo)
+                        Icons.Default.Pause
+                    else
+                        Icons.Default.PlayArrow,
+                    contentDescription = null
+                )
+
+                Spacer(Modifier.width(6.dp))
+
+                Text(
+                    if (reproduciendo) "Pausar"
+                    else "Reproducir"
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    player.seekTo(
+                        (player.currentPosition + 10_000L)
+                            .coerceAtMost(duracion)
+                    )
+                },
+                enabled = listo && error == null
+            ) {
+                Icon(
+                    Icons.Default.Forward10,
+                    contentDescription = "Avanzar 10 segundos"
+                )
+            }
+        }
 
         OutlinedButton(
-            onClick = onDemo,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
+            onClick = {
+                player.seekTo(0L)
+                posicion = 0L
+                player.play()
+            },
+            enabled = listo && error == null,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Ver cápsula académica")
+            Icon(
+                Icons.Default.Replay,
+                contentDescription = null
+            )
+
+            Spacer(Modifier.width(8.dp))
+
+            Text("Reproducir desde el inicio")
         }
     }
 }
-
-private fun paginaVideo(
-    id: String,
-    origen: String,
-    inicio: Int
-) = """
-<!doctype html>
-<html lang="es">
-<head>
-<meta name="viewport"
-content="width=device-width, initial-scale=1">
-<meta name="referrer"
-content="strict-origin-when-cross-origin">
-<style>
-html,body,#player {
-    margin:0;
-    width:100%;
-    height:100%;
-    background:#111;
-}
-</style>
-</head>
-<body>
-<div id="player"></div>
-<script>
-
-var player, mmReady=false, mmError=0;
-
-function onYouTubeIframeAPIReady() {
-    player = new YT.Player('player', {
-        width:'100%',
-        height:'100%',
-        videoId:'$id',
-
-        playerVars: {
-            origin:'$origen',
-            widget_referrer:'$origen/',
-            start:${inicio.coerceAtLeast(0)},
-            playsinline:1,
-            controls:1,
-            rel:0,
-            hl:'es',
-            cc_lang_pref:'es'
-        },
-
-        events: {
-            onReady:function(){
-                mmReady=true;
-            },
-            onError:function(e){
-                mmError=e.data;
-            }
-        }
-    });
-}
-
-window.mmStatus=function(){
-    if(!mmReady) return [false,mmError,-1];
-
-    return [
-        true,
-        mmError,
-        Math.floor(player.getCurrentTime())
-    ];
-};
-
-</script>
-<script src="https://www.youtube.com/iframe_api"></script>
-</body>
-</html>
-""".trimIndent()

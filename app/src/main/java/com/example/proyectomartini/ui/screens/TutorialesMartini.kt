@@ -1,22 +1,157 @@
+
 package com.example.proyectomartini.ui.screens
 
-data class TutorialMartini(val id: String, val titulo: String, val categoria: String, val objetivo: String, val producto: String, val pasos: List<String>)
+data class TutorialMartini(
+    val id: String,
+    val titulo: String,
+    val categoria: String,
+    val objetivo: String,
+    val producto: String,
+    val pasos: List<String>
+)
+
 val tutorialesMartini = listOf(
-    TutorialMartini("torta-avellana", "Torta de chocolate y avellana", "Chocolatería",
-        "Observa la aplicación de la crema de relleno y el acabado de una torta.",
-        "Caravella Deco", listOf("Organiza el montaje antes de empezar.", "Observa el espesor del relleno.", "Registra el rendimiento al cortar.")),
-    TutorialMartini("crema-delice", "Preparación de cremas Delice", "Pastelería",
-        "Distingue las preparaciones de pastelera, chantilly y merengue.",
-        "Mezclas Delice", listOf("Escoge el producto para la preparación.", "Confirma la proporción en su ficha.", "Comprueba la textura antes de montar.")),
-    TutorialMartini("gratin-bravo", "Gratín de papas", "Food Service",
-        "Observa el uso de crema vegetal en una preparación salada de horno.",
-        "Bravo Crem Cocina", listOf("Prepara la mise en place de las papas.", "Observa la distribución de la crema.", "Evalúa el color y porciona.")),
-    TutorialMartini("chocolate", "Ganache de chocolate Ariba", "Chocolatería", "Mezcla y emulsión", "Chocolate Ariba Dark 57%", listOf("Pesa los ingredientes y pica el chocolate.", "Calienta la crema y viértela sobre el chocolate.", "Mezcla hasta emulsionar y conserva refrigerado.")),
-    TutorialMartini("pastel", "Decoración con crema vegetal Orasì", "Pastelería", "Acabado de tortas", "Crema vegetal Orasì", listOf("Enfría la crema según su etiqueta.", "Bate hasta lograr la consistencia deseada.", "Decora con manga sobre un bizcocho frío.")),
-    TutorialMartini("helado", "Coberturas para helados con Caravella", "Heladería", "Acabado de helados", "Caravella Ice Cacao", listOf("Consulta las instrucciones de la cobertura.", "Prepara el helado firme y la cobertura.", "Aplica una capa fina y conserva en frío.")),
-    TutorialMartini("bolleria", "Preparación de masas de bollería", "Bollería", "Manejo de masas", "Master Export Horneo", listOf("Pesa y organiza todos los ingredientes.", "Amasa según la formulación y deja fermentar.", "Divide, forma y hornea según la receta.")),
-    TutorialMartini("hoja", "Manejo de masas de hoja", "Masas de hoja", "Laminado y reposo", "Insumos Master Martini según ficha técnica", listOf("Mantén la masa y la grasa a temperatura adecuada.", "Extiende y pliega sin romper las capas.", "Deja reposar en frío antes de cortar y hornear.")),
-    TutorialMartini("galletas", "Galletas con chocolate Ariba", "Galletas", "Porcionado uniforme", "Chocolate Ariba", listOf("Mezcla los ingredientes de la receta sin excederte.", "Agrega el chocolate y pesa porciones iguales.", "Hornea según la receta y deja enfriar.")),
-    TutorialMartini("empanadas", "Preparación de empanadas", "Empanadas", "Formado y sellado", "Master Export Horneo (según formulación)", listOf("Prepara el relleno y deja enfriar.", "Rellena la masa y sella bien los bordes.", "Hornea y comprueba la cocción antes de servir.")),
-    TutorialMartini("pan", "Control de fermentación y horneo", "Horneo", "Preparación del pan", "Master Export Horneo (si la receta lo requiere)", listOf("Pesa los ingredientes y amasa según la receta.", "Observa el volumen durante la fermentación.", "Hornea y enfría sobre rejilla."))
+
+    TutorialMartini(
+        "arroz_con_leche",
+        "Arroz con leche",
+        "Pastelería",
+        "Preparación de un postre cremoso con Orasì Bio Organic.",
+        "Orasì Bio Organic",
+        listOf(
+            "Prepara y organiza los ingredientes.",
+            "Observa la preparación y la incorporación de los ingredientes.",
+            "Revisa la textura y presentación final."
+        )
+    ),
+
+    TutorialMartini(
+        "crema_brocoli",
+        "Crema de brócoli",
+        "Food Service",
+        "Preparación de una crema de brócoli con Bravo Crem.",
+        "Bravo Crem Cocina",
+        listOf(
+            "Prepara y limpia los ingredientes.",
+            "Observa la elaboración y mezcla de la preparación.",
+            "Comprueba la consistencia y presentación."
+        )
+    ),
+
+    TutorialMartini(
+        "fetuccini_setas",
+        "Fetuccini con setas",
+        "Food Service",
+        "Preparación de pasta con setas y productos Orasì.",
+        "Orasì Bio Organic",
+        listOf(
+            "Organiza la pasta y los ingredientes.",
+            "Observa la preparación de las setas.",
+            "Integra los ingredientes y revisa el resultado."
+        )
+    ),
+
+    TutorialMartini(
+        "gratin_papas",
+        "Gratín de papas",
+        "Food Service",
+        "Preparación de papas gratinadas con Bravo Crem.",
+        "Bravo Crem Cocina",
+        listOf(
+            "Prepara y corta las papas.",
+            "Observa la incorporación de la crema.",
+            "Revisa el gratinado y la presentación."
+        )
+    ),
+
+    TutorialMartini(
+        "helado_avellana",
+        "Helado artesanal de avellana",
+        "Heladería",
+        "Elaboración de helado artesanal con base de avellana.",
+        "Base para helado",
+        listOf(
+            "Organiza los ingredientes de la preparación.",
+            "Observa la elaboración de la base del helado.",
+            "Revisa la textura y el resultado final."
+        )
+    ),
+
+    TutorialMartini(
+        "helado_frutos_bosque",
+        "Helado de frutos del bosque",
+        "Heladería",
+        "Preparación de helado artesanal de frutos del bosque.",
+        "Base para helado",
+        listOf(
+            "Prepara los ingredientes.",
+            "Observa el proceso de elaboración.",
+            "Comprueba la textura y presentación."
+        )
+    ),
+
+    TutorialMartini(
+        "leche_asada",
+        "Leche asada",
+        "Pastelería",
+        "Preparación de leche asada con Bravo Crem Azucarada.",
+        "Bravo Crem Azucarada",
+        listOf(
+            "Prepara los ingredientes.",
+            "Observa la mezcla y preparación.",
+            "Revisa la cocción y el acabado."
+        )
+    ),
+
+    TutorialMartini(
+        "lomo_strogonoff",
+        "Lomo strogonoff",
+        "Food Service",
+        "Preparación de lomo strogonoff con Bravo Crem Cocina.",
+        "Bravo Crem Cocina",
+        listOf(
+            "Prepara y organiza los ingredientes.",
+            "Observa la cocción del lomo y la preparación de la salsa.",
+            "Comprueba la consistencia y presentación."
+        )
+    ),
+
+    TutorialMartini(
+        "panna_cotta",
+        "Panna cotta",
+        "Pastelería",
+        "Preparación de panna cotta con Orasì Barista.",
+        "Orasì Barista",
+        listOf(
+            "Prepara los ingredientes.",
+            "Observa la elaboración de la mezcla.",
+            "Revisa la textura y presentación final."
+        )
+    ),
+
+    TutorialMartini(
+        "pudin_chia",
+        "Pudín de chía",
+        "Pastelería",
+        "Preparación de pudín de chía con Orasì Coco.",
+        "Orasì Coco",
+        listOf(
+            "Organiza la chía y los ingredientes.",
+            "Observa la preparación y mezcla.",
+            "Comprueba la consistencia y presentación."
+        )
+    ),
+
+    TutorialMartini(
+        "torta_chocolate_avellana",
+        "Torta de chocolate y avellana",
+        "Chocolatería",
+        "Preparación y presentación de una torta de chocolate y avellana.",
+        "Caravella Deco",
+        listOf(
+            "Organiza los ingredientes y prepara la base.",
+            "Observa el montaje y acabado de la torta.",
+            "Revisa la decoración y presentación final."
+        )
+    )
 )

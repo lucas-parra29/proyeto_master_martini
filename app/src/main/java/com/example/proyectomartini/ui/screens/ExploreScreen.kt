@@ -100,9 +100,14 @@ val fotosRecetas = mapOf(
 )
 
 private val videosMartini = tutorialesMartini.map { tutorial ->
-    val oficial = videosOficiales[tutorial.id]
-    ContenidoDemo(tutorial.titulo, "VIDEO", oficial?.let { "${it.duracion} · Canal oficial" } ?: "Cápsula académica",
-        "Básico", tutorial.categoria, videoId = tutorial.id)
+    ContenidoDemo(
+        tutorial.titulo,
+        tipo = "VIDEO",
+        duracion = "Video MP4 · Disponible sin conexión",
+        nivel = "Básico",
+        tutorial.categoria,
+        videoId = tutorial.id
+    )
 }
 
 val contenidosMartini: List<ContenidoDemo> =
@@ -149,7 +154,8 @@ fun ExploreScreen(
             contenido.titulo.contains(busqueda, true) ||
                     contenido.categoria.contains(busqueda, true) ||
                     contenido.tipo.contains(busqueda, true) ||
-                    videosOficiales[contenido.videoId]?.titulo?.contains(busqueda, true) == true ||
+                    tutorialesMartini.firstOrNull { it.id == contenido.videoId }
+                        ?.titulo?.contains(busqueda, ignoreCase = true) == true ||
                     recetasMartini.firstOrNull { it.id == contenido.recetaId }?.let { receta ->
                         receta.ingredientes.any { it.contains(busqueda, true) } ||
                             productoSugerido(receta.categoria).contains(busqueda, true)
@@ -277,13 +283,49 @@ fun ExploreScreen(
     }
 }
 
+
 @Composable
-private fun ImagenCatalogo(contenido: ContenidoDemo, modifier: Modifier) {
-    val curso = cursosMartini.firstOrNull { it.id == contenido.cursoId }
+private fun ImagenCatalogo(
+    contenido: ContenidoDemo,
+    modifier: Modifier
+) {
+    val curso = cursosMartini.firstOrNull {
+        it.id == contenido.cursoId
+    }
+
+    val tutorial = tutorialesMartini.firstOrNull {
+        it.id == contenido.videoId
+    }
+
     when {
-        curso != null -> FotoCurso(curso, modifier)
-        contenido.recetaId == "brownies" -> FotoEditorial("editorial_brownies", R.drawable.foto_brownies, modifier)
-        contenido.videoId == "chocolate" -> FotoEditorial("editorial_chocolate", R.drawable.foto_ganache, modifier)
-        else -> PortadaMartini(contenido.categoria, modifier, recetaId = contenido.recetaId)
+        // Videos: utilizar fotograma real del MP4
+        tutorial != null -> {
+            MiniaturaVideoLocal(
+                videoId = tutorial.id,
+                modifier = modifier
+            )
+        }
+
+        // Cursos
+        curso != null -> {
+            FotoCurso(curso, modifier)
+        }
+
+        // Recetas
+        contenido.recetaId == "brownies" -> {
+            FotoEditorial(
+                "editorial_brownies",
+                R.drawable.foto_brownies,
+                modifier
+            )
+        }
+
+        else -> {
+            PortadaMartini(
+                contenido.categoria,
+                modifier,
+                recetaId = contenido.recetaId
+            )
+        }
     }
 }

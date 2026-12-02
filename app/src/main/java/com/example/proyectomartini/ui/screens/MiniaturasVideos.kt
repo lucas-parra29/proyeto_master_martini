@@ -1,8 +1,6 @@
 
 package com.example.proyectomartini.ui.screens
 
-import android.media.MediaMetadataRetriever
-import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,56 +13,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun MiniaturaVideoLocal(
     videoId: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mostrarIcono: Boolean = true,
+    contentScale: ContentScale = ContentScale.Fit,
+    mostrarProducto: Boolean = false
 ) {
     val context = LocalContext.current
 
-    val bitmap by produceState<android.graphics.Bitmap?>(
-        initialValue = null,
-        key1 = videoId
-    ) {
-        value = withContext(Dispatchers.IO) {
-            val nombre = videoId.lowercase().replace("-", "_")
+    val recurso = remember(context, videoId, mostrarProducto) {
+        val nombre = videoId.lowercase().replace("-", "_")
 
-            val rawId = context.resources.getIdentifier(
-                nombre,
-                "raw",
-                context.packageName
+        val candidatos = if (mostrarProducto) {
+            listOf("video_producto_$nombre")
+        } else {
+            listOf(
+                "video_$nombre",
+                "video_miniatura_$nombre"
             )
-
-            if (rawId == 0) {
-                null
-            } else {
-                val retriever = MediaMetadataRetriever()
-
-                try {
-                    val uri = Uri.parse(
-                        "android.resource://${context.packageName}/$rawId"
-                    )
-
-                    retriever.setDataSource(context, uri)
-
-                    retriever.getFrameAtTime(
-                        1_000_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-                    )
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    retriever.release()
-                }
-            }
         }
+
+        candidatos.firstNotNullOfOrNull { candidato ->
+            context.resources.getIdentifier(
+                candidato,
+                "drawable",
+                context.packageName
+            ).takeIf { it != 0 }
+        } ?: 0
     }
 
     Box(
@@ -73,20 +55,22 @@ fun MiniaturaVideoLocal(
             .background(Color(0xFFE9DCC4)),
         contentAlignment = Alignment.Center
     ) {
-        bitmap?.let {
+        if (recurso != 0) {
             Image(
-                bitmap = it.asImageBitmap(),
-                contentDescription = "Miniatura del video",
+                painter = painterResource(recurso),
+                contentDescription = "Miniatura de $videoId",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = contentScale
             )
         }
 
-        Icon(
-            imageVector = Icons.Default.PlayCircle,
-            contentDescription = "Reproducir video",
-            tint = Color.White,
-            modifier = Modifier.size(35.dp)
-        )
+        if (mostrarIcono) {
+            Icon(
+                imageVector = Icons.Default.PlayCircle,
+                contentDescription = "Reproducir video",
+                tint = Color.White,
+                modifier = Modifier.size(35.dp)
+            )
+        }
     }
 }

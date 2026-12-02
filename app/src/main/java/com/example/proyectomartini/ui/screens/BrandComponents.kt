@@ -29,14 +29,14 @@ import androidx.compose.ui.unit.sp
 import com.example.proyectomartini.R
 import com.example.proyectomartini.ui.theme.*
 
-fun portadaCategoria(categoria: String): Int = when(categoria) {
+fun portadaCategoria(categoria: String): Int = when (categoria) {
     "Chocolatería" -> R.drawable.portada_chocolate
     "Heladería" -> R.drawable.portada_helado
     "Pastelería" -> R.drawable.portada_pastel
     "Galletas" -> R.drawable.portada_galletas
-    "Empanadas" -> R.drawable.portada_empanadas
+    "Empanadas" -> R.drawable.portada_bolleria
     "Masas de hoja", "Bollería" -> R.drawable.portada_bolleria
-    else -> R.drawable.portada_pan
+    else -> R.drawable.portada_bolleria
 }
 
 fun productoSugerido(categoria: String): String = when(categoria) {

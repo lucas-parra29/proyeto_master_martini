@@ -38,7 +38,6 @@ fun ProfileScreen(
     onEditProfileClick: () -> Unit = {},
     onCompletarPerfil: (String) -> Unit = {},
     onLogoutClick: () -> Unit = {},
-    onServicesClick: () -> Unit = {},
     onFavoritesClick: () -> Unit = {},
     onCoursesClick: () -> Unit = {},
     onConstanciaClick: (String) -> Unit = {},
@@ -244,7 +243,6 @@ fun ProfileScreen(
             HorizontalDivider()
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(onClick = onServicesClick, modifier = Modifier.fillMaxWidth()) { Text("Cuenta y contenidos en línea") }
             OutlinedButton(
                 onClick = onLogoutClick,
                 modifier = Modifier

@@ -1,6 +1,7 @@
 
 package com.example.proyectomartini.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -19,10 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+
 import com.example.proyectomartini.ui.theme.*
 import com.example.proyectomartini.viewmodel.FavoritosViewModel
 
@@ -33,13 +36,18 @@ fun FavoritesScreen(
     onVideoClick: (String, String) -> Unit = { _, _ -> },
     onCursoClick: (String) -> Unit = {}
 ) {
+
     val favoritos by favoritosViewModel.favoritos.collectAsState()
 
-    var filtro by remember { mutableStateOf("Todos") }
+    var filtro by remember {
+        mutableStateOf("Todos")
+    }
 
     val visibles = favoritos.filter {
-        filtro == "Todos" || it.tipo == filtro ||
-            (filtro == "VIDEO" && it.tipo.trim().equals("VIDEO", ignoreCase = true))
+        filtro == "Todos" ||
+                it.tipo == filtro ||
+                (filtro == "VIDEO" &&
+                        it.tipo.trim().equals("VIDEO", ignoreCase = true))
     }
 
     Column(
@@ -48,6 +56,7 @@ fun FavoritesScreen(
             .background(Marfil)
             .padding(horizontal = 13.dp)
     ) {
+
         LogoEditorial(
             Modifier
                 .align(Alignment.CenterHorizontally)
@@ -56,12 +65,15 @@ fun FavoritesScreen(
 
         Text(
             "Favoritos",
-            style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium,
             color = VerdePino,
             fontWeight = FontWeight.ExtraBold
         )
 
-        Text("Tu contenido guardado", color = GrisTexto)
+        Text(
+            "Tu contenido guardado",
+            color = GrisTexto
+        )
 
         Spacer(Modifier.height(7.dp))
 
@@ -71,12 +83,14 @@ fun FavoritesScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+
             listOf(
                 "Todos" to "Todos",
                 "RECETA" to "Recetas",
                 "VIDEO" to "Videos",
                 "CURSO" to "Cursos"
             ).forEach { (id, titulo) ->
+
                 PildoraEditorial(
                     titulo,
                     filtro == id,
@@ -94,12 +108,14 @@ fun FavoritesScreen(
         Spacer(Modifier.height(12.dp))
 
         if (visibles.isEmpty()) {
+
             Spacer(Modifier.height(100.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+
                 Icon(
                     imageVector = Icons.Default.Favorite,
                     contentDescription = null,
@@ -114,42 +130,59 @@ fun FavoritesScreen(
                     color = VerdePino
                 )
             }
+
         } else {
+
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(visibles, key = { it.titulo }) { f ->
 
-                    val esVideo = f.tipo.trim().equals("VIDEO", ignoreCase = true)
+                items(
+                    visibles,
+                    key = { it.titulo }
+                ) { f ->
+
+                    val esVideo = f.tipo.trim()
+                        .equals("VIDEO", ignoreCase = true)
+
                     val contenido = if (esVideo) {
                         buscarVideoDelCatalogo(f.titulo)
                     } else {
-                        contenidosMartini.find { it.titulo == f.titulo && it.tipo == f.tipo }
+                        contenidosMartini.find {
+                            it.titulo == f.titulo &&
+                                    it.tipo == f.tipo
+                        }
                     }
 
                     val curso = cursosMartini.find {
-                        it.titulo == f.titulo && f.tipo == "CURSO"
+                        it.titulo == f.titulo &&
+                                f.tipo == "CURSO"
                     }
 
                     val videoId = contenido?.videoId
 
                     Card(
                         onClick = {
+
                             when {
                                 curso != null -> {
                                     onCursoClick(curso.id)
                                 }
 
                                 videoId != null -> {
-                                    onVideoClick(videoId, contenido.titulo)
+                                    onVideoClick(videoId, f.titulo)
                                 }
 
                                 contenido?.recetaId != null -> {
-                                    onRecetaClick(contenido.recetaId)
+                                    contenido.recetaId?.let {
+                                        onRecetaClick(it)
+                                    }
                                 }
 
                                 contenido?.busquedaVideo != null -> {
-                                    onVideoClick("buscar", contenido.busquedaVideo)
+                                    contenido.busquedaVideo?.let {
+                                        onVideoClick("buscar", it)
+                                    }
                                 }
 
                                 esVideo -> {
@@ -163,6 +196,7 @@ fun FavoritesScreen(
                         ),
                         shape = RoundedCornerShape(18.dp)
                     ) {
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -175,17 +209,26 @@ fun FavoritesScreen(
                                 .clip(RoundedCornerShape(12.dp))
 
                             when {
-                                // Portada de cursos
+
                                 curso != null -> {
-                                    FotoCurso(curso, miniaturaModifier)
+                                    FotoCurso(
+                                        curso,
+                                        miniaturaModifier
+                                    )
                                 }
 
-                                esVideo && contenido != null -> {
-                                    ImagenCatalogo(contenido, miniaturaModifier)
+                                esVideo && videoId != null -> {
+
+                                    MiniaturaVideoLocal(
+                                        videoId = videoId,
+                                        modifier = miniaturaModifier,
+                                        mostrarIcono = true,
+                                        contentScale = ContentScale.Fit
+                                    )
                                 }
 
-                                // Portada de recetas
                                 contenido != null -> {
+
                                     PortadaMartini(
                                         contenido.categoria,
                                         miniaturaModifier,
@@ -201,6 +244,7 @@ fun FavoritesScreen(
                             Column(
                                 modifier = Modifier.weight(1f)
                             ) {
+
                                 Text(
                                     text = when (f.tipo) {
                                         "RECETA" -> "Receta"
@@ -231,6 +275,7 @@ fun FavoritesScreen(
                                     favoritosViewModel.quitar(f.titulo)
                                 }
                             ) {
+
                                 Icon(
                                     imageVector = Icons.Default.Favorite,
                                     contentDescription = "Quitar de favoritos",
